@@ -7,14 +7,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="s.css">
 </head>
-<body class="app-body" data-theme="dark">
+<body class="app-body dark">
 
     <!-- ヘッダー -->
     <header class="app-header">
         <div>
             <h1 class="app-title">
                 <span class="status-dot"></span>
-                αβオセロ
+                OTHELLO
             </h1>
         </div>
         <div class="header-actions">
@@ -55,23 +55,33 @@
             <!-- 終局時のみスコアと次の操作を表示 -->
             <div id="result-panel" class="result-panel" hidden>
                 <div class="score-panel">
-                    <div class="score-grid">
-                        <!-- 黒プレイヤー -->
-                        <div id="card-black" class="score-card" data-state="active-black">
-                            <div class="score-player">
-                                <div class="score-disc-black"></div>
-                                <div><div id="label-black" class="score-label">黒</div></div>
-                            </div>
-                            <div id="score-black" class="score-value" aria-label="黒の累積評価スコア">0.0</div>
+                    <!-- スコア割合ゲージ（ゲージ内にスコアを表示） -->
+                    <div id="score-gauge" class="score-gauge" data-leader="draw">
+                        <div class="score-gauge-meta">
+                            <span id="gauge-percent-black" class="score-gauge-percent black">黒 50.0%</span>
+                            <span id="gauge-diff" class="score-gauge-diff">同点 (差 0)</span>
+                            <span id="gauge-percent-white" class="score-gauge-percent white">50.0% 白</span>
                         </div>
-
-                        <!-- 白プレイヤー -->
-                        <div id="card-white" class="score-card" data-state="inactive">
-                            <div class="score-player">
-                                <div class="score-disc-white"></div>
-                                <div><div id="label-white" class="score-label">白</div></div>
+                        <div id="score-gauge-bar" class="score-gauge-bar" role="img" aria-label="スコア割合 黒 50.0%、白 50.0%">
+                            <div id="score-gauge-black" class="score-gauge-fill score-gauge-fill-black" style="width: 50%"></div>
+                            <div id="score-gauge-white" class="score-gauge-fill score-gauge-fill-white" style="width: 50%"></div>
+                            <div class="score-gauge-midline" aria-hidden="true"></div>
+                            <div class="score-gauge-overlay">
+                                <div class="score-gauge-side black">
+                                    <div class="score-disc-black"></div>
+                                    <div class="score-gauge-info">
+                                        <div id="label-black" class="score-gauge-label">黒</div>
+                                        <div id="score-black" class="score-gauge-value" aria-label="黒の累積評価スコア">0</div>
+                                    </div>
+                                </div>
+                                <div class="score-gauge-side white">
+                                    <div class="score-gauge-info">
+                                        <div id="label-white" class="score-gauge-label">白</div>
+                                        <div id="score-white" class="score-gauge-value" aria-label="白の累積評価スコア">0</div>
+                                    </div>
+                                    <div class="score-disc-white"></div>
+                                </div>
                             </div>
-                            <div id="score-white" class="score-value" aria-label="白の累積評価スコア">0.0</div>
                         </div>
                     </div>
                 </div>

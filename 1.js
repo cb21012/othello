@@ -25,13 +25,23 @@ const WEIGHTS = [
 
 const SCORE_SEARCH_DEPTH = 3;
 const AI_SEARCH_DEPTH = { easy: 1, normal: 3, hard: 5 };
+const AI_MOVE_TIME_MS = { easy: 6e3, normal: 4e3, hard: 2e3 };
+const OVERTIME_PENALTY_PER_MS = 0.04;
 
 // ゲーム状態管理
 let board = [];
+let playerCount = "1";
 let currentPlayer = BLACK;
 let playerColor = BLACK;
 let playerOrder = "first";
 let aiDifficulty = "normal";
+let timeLimitEnabled = false;
+let moveTimeLimitMs = 0;
+let totalTimeLimitMs = 0;
+let totalRemainingMs = { [BLACK]: 0, [WHITE]: 0 };
+let overtimeMs = { [BLACK]: 0, [WHITE]: 0 };
+let turnStartTime = null;
+let timerInterval = null;
 let blackScore = 0;
 let whiteScore = 0;
 let history = [];
@@ -47,6 +57,24 @@ let moveOwners = Array.from({ length: 8 }, () => Array(8).fill(null));
 // DOM要素
 const boardEl = $("board");
 const statusBanner = $("status-banner");
+const timerPanel = $("timer-panel");
+const timerCardBlack = $("timer-card-black");
+const timerCardWhite = $("timer-card-white");
+const timerLabelBlack = $("timer-label-black");
+const timerLabelWhite = $("timer-label-white");
+const timerAiNoteBlack = $("timer-ai-note-black");
+const timerAiNoteWhite = $("timer-ai-note-white");
+const timerOvertimeBlack = $("timer-overtime-black");
+const timerOvertimeWhite = $("timer-overtime-white");
+const timerMoveRowBlack = $("timer-move-row-black");
+const timerMoveRowWhite = $("timer-move-row-white");
+const timerTotalRowBlack = $("timer-total-row-black");
+const timerTotalRowWhite = $("timer-total-row-white");
+const timerMoveBlack = $("timer-move-black");
+const timerMoveWhite = $("timer-move-white");
+const timerTotalBlack = $("timer-total-black");
+const timerTotalWhite = $("timer-total-white");
+const penaltySummaryEl = $("penalty-summary");
 const scoreBlackEl = $("score-black");
 const scoreWhiteEl = $("score-white");
 const scoreGaugeEl = $("score-gauge");
@@ -65,9 +93,18 @@ const boardSection = $("board-section");
 const settingsPanel = $("settings-panel");
 const gameControls = $("game-controls");
 const resultPanel = $("result-panel");
+const playerCountSelect = $("player-count");
 const playerOrderSelect = $("player-order");
 const playerColorSelect = $("player-color");
 const aiDifficultySelect = $("ai-difficulty");
+const timeLimitEnabledSelect = $("time-limit-enabled");
+const timeLimitInputs = $("time-limit-inputs");
+const moveTimeLimitInput = $("move-time-limit");
+const totalTimeLimitInput = $("total-time-limit");
+const aiTimeHint = $("ai-time-hint");
+const playerOrderControl = $("player-order-control");
+const playerColorLabel = $("player-color-label");
+const aiDifficultyControl = $("ai-difficulty-control");
 const themeToggle = $("theme-toggle");
 const themeIcon = $("theme-icon");
 const themeLabel = $("theme-label");
@@ -86,6 +123,210 @@ function applyTheme(theme) {
     themeLabel.textContent = isDark ? "ライト" : "ダーク";
 }
 
+function isTwoPlayerMode() {
+    return playerCount === "2";
+}
+
+function isHumanTurn() {
+    return isTwoPlayerMode() || currentPlayer === playerColor;
+}
+
+function parseTimeLimitMs(rawValue, stepSeconds) {
+    const trimmed = String(rawValue ?? "").trim();
+    if (trimmed === "") return 0;
+    const numeric = Number(trimmed);
+    if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+    const stepMs = Math.round(stepSeconds * 1000);
+    return Math.round((numeric * 1000) / stepMs) * stepMs;
+}
+
+function normalizeTimeLimitInput(inputEl, stepSeconds, decimals) {
+    const trimmed = inputEl.value.trim();
+    if (trimmed === "") return;
+    const ms = parseTimeLimitMs(trimmed, stepSeconds);
+    if (ms === 0) {
+        inputEl.value = "0";
+        return;
+    }
+    const seconds = ms / 1000;
+    inputEl.value = decimals > 0 ? seconds.toFixed(decimals).replace(/\.0$/, "") : String(Math.round(seconds));
+}
+
+function computeTimeConsumption(player, elapsedMs) {
+    const safeElapsed = Math.max(0, elapsedMs);
+    const moveRemaining = Math.max(0, moveTimeLimitMs - safeElapsed);
+    const afterMoveOverflow = Math.max(0, safeElapsed - moveTimeLimitMs);
+    const prevTotal = totalRemainingMs[player];
+    const totalUsed = Math.min(afterMoveOverflow, prevTotal);
+    const nextTotal = prevTotal - totalUsed;
+    const turnOvertime = Math.max(0, afterMoveOverflow - totalUsed);
+    return {
+        moveRemaining,
+        totalRemaining: nextTotal,
+        turnOvertime,
+        totalOvertime: overtimeMs[player] + turnOvertime
+    };
+}
+
+function formatRemainingTime(ms) {
+    if (ms <= 0) return "0.0s";
+    return `${(Math.ceil(ms / 100) / 10).toFixed(1)}s`;
+}
+
+function formatOvertime(ms) {
+    if (ms <= 0) return "0.0s";
+    if (ms < 100) return "<0.1s";
+    return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function stopTurnTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    turnStartTime = null;
+}
+
+function startTurnTimer() {
+    stopTurnTimer();
+    if (!isGameStarted || !timeLimitEnabled || isGameOver) {
+        renderTimerPanel();
+        return;
+    }
+    if (!isHumanTurn()) {
+        renderTimerPanel();
+        return;
+    }
+    turnStartTime = performance.now();
+    renderTimerPanel();
+    timerInterval = setInterval(renderTimerPanel, 50);
+}
+
+function renderTimerPanel() {
+    timerPanel.hidden = !isGameStarted || !timeLimitEnabled;
+    if (timerPanel.hidden) return;
+
+    const activeElapsed = (!isGameOver && isHumanTurn() && turnStartTime !== null)
+        ? Math.max(0, performance.now() - turnStartTime)
+        : 0;
+
+    const sides = [
+        {
+            color: BLACK,
+            card: timerCardBlack,
+            label: timerLabelBlack,
+            aiNote: timerAiNoteBlack,
+            overtime: timerOvertimeBlack,
+            moveRow: timerMoveRowBlack,
+            totalRow: timerTotalRowBlack,
+            moveVal: timerMoveBlack,
+            totalVal: timerTotalBlack,
+            colorName: "Black"
+        },
+        {
+            color: WHITE,
+            card: timerCardWhite,
+            label: timerLabelWhite,
+            aiNote: timerAiNoteWhite,
+            overtime: timerOvertimeWhite,
+            moveRow: timerMoveRowWhite,
+            totalRow: timerTotalRowWhite,
+            moveVal: timerMoveWhite,
+            totalVal: timerTotalWhite,
+            colorName: "White"
+        }
+    ];
+
+    for (const side of sides) {
+        const isAiSide = !isTwoPlayerMode() && side.color !== playerColor;
+        const isActive = !isGameOver && currentPlayer === side.color;
+
+        if (isTwoPlayerMode()) {
+            side.label.textContent = side.colorName;
+            side.aiNote.hidden = true;
+        } else {
+            side.label.textContent = `${side.colorName} (${isAiSide ? "AI" : "You"})`;
+            side.aiNote.hidden = !isAiSide;
+            if (isAiSide) {
+                side.aiNote.textContent = `${(AI_MOVE_TIME_MS[aiDifficulty] * .0009).toFixed(1)}~${(AI_MOVE_TIME_MS[aiDifficulty] * .0011).toFixed(1)}s /Move`;
+            }
+        }
+
+        const state = (isActive && !isAiSide && turnStartTime !== null)
+            ? computeTimeConsumption(side.color, activeElapsed)
+            : {
+                moveRemaining: moveTimeLimitMs,
+                totalRemaining: totalRemainingMs[side.color],
+                turnOvertime: 0,
+                totalOvertime: overtimeMs[side.color]
+            };
+
+        side.moveRow.hidden = moveTimeLimitMs <= 0;
+        side.totalRow.hidden = totalTimeLimitMs <= 0;
+        if (moveTimeLimitMs > 0) {
+            side.moveVal.textContent = formatRemainingTime(state.moveRemaining);
+        }
+        if (totalTimeLimitMs > 0) {
+            side.totalVal.textContent = formatRemainingTime(state.totalRemaining);
+        }
+
+        const hasOvertime = state.totalOvertime > 0;
+        side.overtime.hidden = !hasOvertime;
+        if (hasOvertime) {
+            side.overtime.textContent = `+${formatOvertime(state.totalOvertime)}`;
+        }
+
+        const availableNow = state.moveRemaining + state.totalRemaining;
+        const isInOvertimeNow = state.turnOvertime > 0 || (isGameOver && state.totalOvertime > 0);
+        const isLow = isActive && !isAiSide && state.turnOvertime === 0 && availableNow > 0 && availableNow <= 3000;
+
+        side.card.dataset.active = String(isActive);
+        side.card.dataset.overtime = String(isInOvertimeNow);
+        side.card.dataset.low = String(isLow);
+    }
+}
+
+function renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack) {
+    if (!timeLimitEnabled) {
+        penaltySummaryEl.hidden = true;
+        penaltySummaryEl.innerHTML = "";
+        return;
+    }
+
+    const blackName = isTwoPlayerMode() ? "Black" : `Black(${playerColor === BLACK ? "You" : "AI"})`;
+    const whiteName = isTwoPlayerMode() ? "White" : `White(${playerColor === WHITE ? "You" : "AI"})`;
+
+    const formatPenaltyPts = (pts) => (pts === 0 ? "0" : pts.toFixed(1).replace(/\.0$/, ""));
+
+    const blackItem = document.createElement("span");
+    blackItem.className = `penalty-summary-item${overtimeMs[BLACK] > 0 ? " has-penalty" : ""}`;
+    blackItem.textContent = `-${formatOvertime(overtimeMs[BLACK])} → -${formatPenaltyPts(blackPenaltyToWhite)}pts`;
+
+    const whiteItem = document.createElement("span");
+    whiteItem.className = `penalty-summary-item${overtimeMs[WHITE] > 0 ? " has-penalty" : ""}`;
+    whiteItem.textContent = `-${formatOvertime(overtimeMs[WHITE])} → -${formatPenaltyPts(whitePenaltyToBlack)}pts`;
+
+    penaltySummaryEl.innerHTML = "";
+    penaltySummaryEl.appendChild(blackItem);
+    penaltySummaryEl.appendChild(whiteItem);
+    penaltySummaryEl.hidden = false;
+}
+
+function updateSettingsUI() {
+    const isTwoPlayer = playerCountSelect.value === "2";
+    playerOrderControl.hidden = isTwoPlayer;
+    aiDifficultyControl.hidden = isTwoPlayer;
+    playerColorLabel.textContent = isTwoPlayer ? "First player colour" : "Player colour";
+    timeLimitInputs.hidden = timeLimitEnabledSelect.value !== "on";
+    aiTimeHint.hidden = isTwoPlayer;
+}
+
+moveTimeLimitInput.addEventListener("change", () => {
+    normalizeTimeLimitInput(moveTimeLimitInput, 0.1, 1);
+});
+
+totalTimeLimitInput.addEventListener("change", () => {
+    normalizeTimeLimitInput(totalTimeLimitInput, 1, 0);
+});
+
 document.querySelectorAll(".choice-group").forEach(group => {
     const select = $(group.dataset.select);
     const syncButtons = () => {
@@ -100,9 +341,14 @@ document.querySelectorAll(".choice-group").forEach(group => {
         if (!button || !group.contains(button)) return;
         select.value = button.dataset.value;
         syncButtons();
+        if (select === playerCountSelect || select === timeLimitEnabledSelect) {
+            updateSettingsUI();
+        }
     });
     syncButtons();
 });
+
+updateSettingsUI();
 
 applyTheme(currentTheme);
 themeToggle.addEventListener("click", () => {
@@ -128,6 +374,21 @@ function showToast(msg, duration = 2600) {
  * ゲームの初期化
  */
 function initGame() {
+    const nextTimeLimitEnabled = timeLimitEnabledSelect.value === "on";
+    const nextMoveTimeLimitMs = nextTimeLimitEnabled
+        ? parseTimeLimitMs(moveTimeLimitInput.value, 0.1)
+        : 0;
+    const nextTotalTimeLimitMs = nextTimeLimitEnabled
+        ? parseTimeLimitMs(totalTimeLimitInput.value, 1)
+        : 0;
+
+    if (nextTimeLimitEnabled && nextMoveTimeLimitMs === 0 && nextTotalTimeLimitMs === 0) {
+        showToast("制限時間が有効のときは、各手または合計の制限時間を設定してください");
+        moveTimeLimitInput.focus();
+        return false;
+    }
+
+    stopTurnTimer();
     isGameStarted = true;
     board = Array.from({ length: 8 }, () => Array(8).fill(EMPTY));
     board[3][3] = WHITE;
@@ -135,10 +396,18 @@ function initGame() {
     board[3][4] = BLACK;
     board[4][3] = BLACK;
 
+    playerCount = playerCountSelect.value;
     playerColor = parseInt(playerColorSelect.value, 10);
     playerOrder = playerOrderSelect.value;
     aiDifficulty = aiDifficultySelect.value;
-    currentPlayer = playerOrder === "first" ? playerColor : -playerColor;
+    timeLimitEnabled = nextTimeLimitEnabled;
+    moveTimeLimitMs = nextMoveTimeLimitMs;
+    totalTimeLimitMs = nextTotalTimeLimitMs;
+    totalRemainingMs = { [BLACK]: totalTimeLimitMs, [WHITE]: totalTimeLimitMs };
+    overtimeMs = { [BLACK]: 0, [WHITE]: 0 };
+    currentPlayer = isTwoPlayerMode()
+        ? playerColor
+        : (playerOrder === "first" ? playerColor : -playerColor);
     blackScore = 0;
     whiteScore = 0;
     history = [];
@@ -147,17 +416,21 @@ function initGame() {
     moveScores = Array.from({ length: 8 }, () => Array(8).fill(null));
     moveOwners = Array.from({ length: 8 }, () => Array(8).fill(null));
     clearTimeout(aiMoveTimeout);
+    penaltySummaryEl.hidden = true;
+    penaltySummaryEl.innerHTML = "";
     resetScoreGauge();
 
     updateScreenMode();
     createBoardDOM();
     updateGameState();
+    return true;
 }
 
 function updateScreenMode() {
     settingsPanel.hidden = isGameStarted;
     boardSection.hidden = !isGameStarted;
     statusBanner.hidden = !isGameStarted;
+    timerPanel.hidden = !isGameStarted || !timeLimitEnabled;
     gameControls.hidden = !isGameStarted || isGameOver;
     resultPanel.hidden = !isGameStarted || !isGameOver;
 }
@@ -174,7 +447,7 @@ function createBoardDOM() {
             cell.dataset.r = r;
             cell.dataset.c = c;
 
-            // 星（黒点）の配置
+            // 星（Black点）の配置
             if (r === 2 && c === 2) cell.classList.add("star-point", "star-tl");
             if (r === 2 && c === 6) cell.classList.add("star-point", "star-tr");
             if (r === 6 && c === 2) cell.classList.add("star-point", "star-bl");
@@ -387,45 +660,67 @@ function chooseAiMove(moves) {
  * 盤面とUIの全体更新
  */
 function updateGameState(flippedCoords = []) {
-    const [displayBlackScore, displayWhiteScore] = getDisplayScores(blackScore, whiteScore);
-    scoreBlackEl.textContent = displayBlackScore.toFixed(0);
-    scoreWhiteEl.textContent = displayWhiteScore.toFixed(0);
-
     const validMoves = getValidMoves(board, currentPlayer);
     if (validMoves.length === 0) {
         const opponentMoves = getValidMoves(board, -currentPlayer);
         if (opponentMoves.length === 0) {
+            stopTurnTimer();
             isGameOver = true;
+            const blackPenaltyToWhite = timeLimitEnabled ? overtimeMs[BLACK] * OVERTIME_PENALTY_PER_MS : 0;
+            const whitePenaltyToBlack = timeLimitEnabled ? overtimeMs[WHITE] * OVERTIME_PENALTY_PER_MS : 0;
+            const finalBlackScore = blackScore + whitePenaltyToBlack;
+            const finalWhiteScore = whiteScore + blackPenaltyToWhite;
+            const [displayBlackScore, displayWhiteScore] = getDisplayScores(finalBlackScore, finalWhiteScore);
+            scoreBlackEl.textContent = displayBlackScore.toFixed(0);
+            scoreWhiteEl.textContent = displayWhiteScore.toFixed(0);
+
             updateScreenMode();
+            renderTimerPanel();
+            renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack);
             updateScoreGauge(displayBlackScore, displayWhiteScore, true);
             currentEvaluations = [];
             renderBoard(flippedCoords);
             updateTurnIndicators();
-            const playerScore = playerColor === BLACK ? blackScore : whiteScore;
-            const aiScore = playerColor === BLACK ? whiteScore : blackScore;
-            const scoreDifference = playerScore - aiScore;
-            const resultText = scoreDifference > 1e-9
-                ? "終局！プレイヤーの勝ち"
-                : scoreDifference < -1e-9
-                    ? "終局！AIの勝ち"
-                    : "終局！引き分け";
+            let resultText;
+            if (isTwoPlayerMode()) {
+                const scoreDifference = finalBlackScore - finalWhiteScore;
+                resultText = scoreDifference > 1e-9
+                    ? "Black won this battle!"
+                    : scoreDifference < -1e-9
+                        ? "White won this battle!"
+                        : "Draw";
+            } else {
+                const playerScore = playerColor === BLACK ? finalBlackScore : finalWhiteScore;
+                const aiScore = playerColor === BLACK ? finalWhiteScore : finalBlackScore;
+                const scoreDifference = playerScore - aiScore;
+                resultText = scoreDifference > 1e-9
+                    ? "Victory!"
+                    : scoreDifference < -1e-9
+                        ? "You lose"
+                        : "Draw";
+            }
             statusBanner.textContent = resultText;
             statusBanner.dataset.state = "gameover";
             showToast(resultText, 4000);
             return;
         } else {
-            const passPlayerName = currentPlayer === BLACK ? "黒" : "白";
-            showToast(`${passPlayerName}は置ける場所がないためパスします`);
+            const passPlayerName = currentPlayer === BLACK ? "Black" : "White";
+            showToast(`${passPlayerName} was skipped: No spaces available`);
             currentPlayer = -currentPlayer;
             updateGameState(flippedCoords);
             return;
         }
     }
 
+    const [displayBlackScore, displayWhiteScore] = getDisplayScores(blackScore, whiteScore);
+    scoreBlackEl.textContent = displayBlackScore.toFixed(0);
+    scoreWhiteEl.textContent = displayWhiteScore.toFixed(0);
+
     currentEvaluations = validMoves;
     updateTurnIndicators();
     renderBoard(flippedCoords);
-    if (currentPlayer !== playerColor) {
+    startTurnTimer();
+    if (!isTwoPlayerMode() && currentPlayer !== playerColor) {
         clearTimeout(aiMoveTimeout);
         aiMoveTimeout = setTimeout(performAiMove, 250);
     }
@@ -443,10 +738,10 @@ function resetScoreGauge() {
     scoreGaugeEl.dataset.leader = "draw";
     scoreGaugeBlackEl.style.width = "50%";
     scoreGaugeWhiteEl.style.width = "50%";
-    gaugePercentBlackEl.textContent = "黒 50.0%";
-    gaugePercentWhiteEl.textContent = "50.0% 白";
+    gaugePercentBlackEl.textContent = "Black 50.0%";
+    gaugePercentWhiteEl.textContent = "50.0% White";
     gaugeDiffEl.textContent = "同点 (差 0)";
-    scoreGaugeBarEl.setAttribute("aria-label", "スコア割合 黒 50.0%、白 50.0%");
+    scoreGaugeBarEl.setAttribute("aria-label", "スコア割合 Black 50.0%、White 50.0%");
 }
 
 function updateScoreGauge(displayBlack, displayWhite, animate = false) {
@@ -473,19 +768,19 @@ function updateScoreGauge(displayBlack, displayWhite, animate = false) {
     let diffText = "同点 (差 0)";
     if (diff > 1e-9) {
         leader = "black";
-        diffText = `黒 +${diffFormatted}`;
+        diffText = `Black +${diffFormatted}`;
     } else if (diff < -1e-9) {
         leader = "white";
-        diffText = `白 +${diffFormatted}`;
+        diffText = `White +${diffFormatted}`;
     }
 
     scoreGaugeEl.dataset.leader = leader;
-    gaugePercentBlackEl.textContent = `黒 ${blackPercent.toFixed(1)}%`;
-    gaugePercentWhiteEl.textContent = `${whitePercent.toFixed(1)}% 白`;
+    gaugePercentBlackEl.textContent = `Black ${blackPercent.toFixed(1)}%`;
+    gaugePercentWhiteEl.textContent = `${whitePercent.toFixed(1)}% White`;
     gaugeDiffEl.textContent = diffText;
     scoreGaugeBarEl.setAttribute(
         "aria-label",
-        `スコア割合 黒 ${blackPercent.toFixed(1)}%、白 ${whitePercent.toFixed(1)}%、${diffText}`
+        `スコア割合 Black ${blackPercent.toFixed(1)}%、White ${whitePercent.toFixed(1)}%、${diffText}`
     );
 
     const applyWidths = () => {
@@ -509,18 +804,27 @@ function updateScoreGauge(displayBlack, displayWhite, animate = false) {
  */
 function updateTurnIndicators() {
     btnUndo.disabled = history.length === 0;
-    labelBlack.textContent = `${playerColor === BLACK ? "You" : "AI"}`;
-    labelWhite.textContent = `${playerColor === WHITE ? "You" : "AI"}`;
+    if (isTwoPlayerMode()) {
+        labelBlack.textContent = "Black";
+        labelWhite.textContent = "White";
+    } else {
+        labelBlack.textContent = `${playerColor === BLACK ? "You" : "AI"}`;
+        labelWhite.textContent = `${playerColor === WHITE ? "You" : "AI"}`;
+    }
 
     if (isGameOver) {
         return;
     }
 
     if (currentPlayer === BLACK) {
-        statusBanner.textContent = `黒の番です（${currentPlayer === playerColor ? "プレイヤー" : "AI"}）`;
+        statusBanner.textContent = isTwoPlayerMode()
+            ? "Black's turn"
+            : `Black(${currentPlayer === playerColor ? "Player" : "AI"})'s turn`;
         statusBanner.dataset.state = "black";
     } else {
-        statusBanner.textContent = `白の番です（${currentPlayer === playerColor ? "プレイヤー" : "AI"}）`;
+        statusBanner.textContent = isTwoPlayerMode()
+            ? "White's turn"
+            : `White(${currentPlayer === playerColor ? "Player" : "AI"})'s turn`;
         statusBanner.dataset.state = "white";
     }
 }
@@ -586,17 +890,21 @@ function renderBoard(flippedCoords = []) {
  * マスをクリックした際の着手処理
  */
 function handleCellClick(r, c) {
-    if (isGameOver || currentPlayer !== playerColor) return;
+    if (isGameOver || (!isTwoPlayerMode() && currentPlayer !== playerColor)) return;
     const flips = getFlippableDiscs(board, r, c, currentPlayer);
     if (flips.length === 0) return;
 
-    executeMove(r, c, flips);
+    const elapsedMs = (timeLimitEnabled && turnStartTime !== null)
+        ? Math.round(performance.now() - turnStartTime)
+        : 0;
+    stopTurnTimer();
+    executeMove(r, c, flips, elapsedMs);
 }
 
 /**
  * 着手評価の変動を累積し、履歴保存と手番交代を行う
  */
-function executeMove(r, c, flips) {
+function executeMove(r, c, flips, elapsedMs = 0) {
     const mover = currentPlayer;
     const scoreBefore = evaluatePosition(board, mover, mover);
     const nextBoard = simulateMove(board, r, c, mover, flips);
@@ -612,9 +920,17 @@ function executeMove(r, c, flips) {
         lastMove: lastMove ? { ...lastMove } : null,
         blackScore: blackScore,
         whiteScore: whiteScore,
+        totalRemainingMs: { ...totalRemainingMs },
+        overtimeMs: { ...overtimeMs },
         moveScores: moveScores.map(row => [...row]),
         moveOwners: moveOwners.map(row => [...row])
     });
+
+    if (timeLimitEnabled) {
+        const consumed = computeTimeConsumption(mover, elapsedMs);
+        totalRemainingMs[mover] = consumed.totalRemaining;
+        overtimeMs[mover] = consumed.totalOvertime;
+    }
 
     board = nextBoard;
     if (mover === BLACK) blackScore += weightedDelta;
@@ -627,27 +943,32 @@ function executeMove(r, c, flips) {
 }
 
 function performAiMove() {
-    if (isGameOver || currentPlayer === playerColor) return;
+    if (isGameOver || isTwoPlayerMode() || currentPlayer === playerColor) return;
     const moves = getValidMoves(board, currentPlayer);
     if (moves.length === 0) {
         updateGameState();
         return;
     }
     const move = chooseAiMove(moves);
-    executeMove(move.r, move.c, move.flips);
+    const aiElapsedMs = timeLimitEnabled ? AI_MOVE_TIME_MS[aiDifficulty] * (0.2*Math.random() + 0.9) : 0;
+    executeMove(move.r, move.c, move.flips, aiElapsedMs);
 }
 
 // --- イベントリスナー設定 ---
 
 btnNewGame.addEventListener("click", () => {
-    initGame();
-    showToast("新しい対局を開始しました");
+    if (initGame()) {
+        showToast("Start new battle");
+    }
 });
 
-btnRetry.addEventListener("click", initGame);
+btnRetry.addEventListener("click", () => {
+    initGame();
+});
 
 btnHome.addEventListener("click", () => {
     clearTimeout(aiMoveTimeout);
+    stopTurnTimer();
     isGameStarted = false;
     updateScreenMode();
 });
@@ -655,12 +976,19 @@ btnHome.addEventListener("click", () => {
 // 1手戻す（Undo）
 btnUndo.addEventListener("click", () => {
     if (history.length === 0) return;
+    stopTurnTimer();
     const prev = history.pop();
     board = prev.board;
     currentPlayer = prev.currentPlayer;
     lastMove = prev.lastMove;
     blackScore = prev.blackScore;
     whiteScore = prev.whiteScore;
+    totalRemainingMs = prev.totalRemainingMs
+        ? { ...prev.totalRemainingMs }
+        : { [BLACK]: totalTimeLimitMs, [WHITE]: totalTimeLimitMs };
+    overtimeMs = prev.overtimeMs
+        ? { ...prev.overtimeMs }
+        : { [BLACK]: 0, [WHITE]: 0 };
     moveScores = prev.moveScores
         ? prev.moveScores.map(row => [...row])
         : Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -669,14 +997,18 @@ btnUndo.addEventListener("click", () => {
         : Array.from({ length: 8 }, () => Array(8).fill(null));
     isGameOver = false;
     clearTimeout(aiMoveTimeout);
+    penaltySummaryEl.hidden = true;
+    penaltySummaryEl.innerHTML = "";
     resetScoreGauge();
+    updateScreenMode();
     updateGameState();
 });
 
 // リセット
 btnReset.addEventListener("click", () => {
-    initGame();
-    showToast("盤面をリセットしました");
+    if (initGame()) {
+        showToast("The battle has been reset");
+    }
 });
 
 // 起動時は対戦設定のみを表示

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>オセロ対AI</title>
+    <title>OTHELLO</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="s.css">
 </head>
@@ -33,6 +33,51 @@
         
         <!-- 左側：オセロ盤面 -->
         <div id="board-section" class="board-section" hidden>
+            <!-- 制限時間表示（有効時のみ表示） -->
+            <div id="timer-panel" class="timer-panel" hidden>
+                <div id="timer-card-black" class="timer-card black" data-active="false" data-low="false" data-overtime="false">
+                    <div class="timer-card-header">
+                        <div class="timer-player">
+                            <span class="timer-disc black" aria-hidden="true"></span>
+                            <span id="timer-label-black" class="timer-player-name">Black</span>
+                            <span id="timer-ai-note-black" class="timer-ai-note" hidden></span>
+                        </div>
+                        <span id="timer-overtime-black" class="timer-overtime" hidden>+0.0s</span>
+                    </div>
+                    <div class="timer-values">
+                        <div id="timer-move-row-black" class="timer-row">
+                            <span class="timer-row-label">Move</span>
+                            <span id="timer-move-black" class="timer-row-value">0.0s</span>
+                        </div>
+                        <div id="timer-total-row-black" class="timer-row">
+                            <span class="timer-row-label">Total</span>
+                            <span id="timer-total-black" class="timer-row-value">0.0s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="timer-card-white" class="timer-card white" data-active="false" data-low="false" data-overtime="false">
+                    <div class="timer-card-header">
+                        <div class="timer-player">
+                            <span class="timer-disc white" aria-hidden="true"></span>
+                            <span id="timer-label-white" class="timer-player-name">White</span>
+                            <span id="timer-ai-note-white" class="timer-ai-note" hidden></span>
+                        </div>
+                        <span id="timer-overtime-white" class="timer-overtime" hidden>+0.0s</span>
+                    </div>
+                    <div class="timer-values">
+                        <div id="timer-move-row-white" class="timer-row">
+                            <span class="timer-row-label">Move</span>
+                            <span id="timer-move-white" class="timer-row-value">0.0s</span>
+                        </div>
+                        <div id="timer-total-row-white" class="timer-row">
+                            <span class="timer-row-label">Total</span>
+                            <span id="timer-total-white" class="timer-row-value">0.0s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 盤面本体 -->
             <div class="board-wrapper">
                 <div class="board-container">
@@ -45,10 +90,10 @@
             <!-- 対局中の操作 -->
             <div id="game-controls" class="game-controls" hidden>
                 <button id="btn-undo" class="btn-undo" type="button">
-                    1手戻す
+                    Undo
                 </button>
                 <button id="btn-reset" class="btn-reset" type="button">
-                    リセット
+                    Reset
                 </button>
             </div>
 
@@ -84,6 +129,7 @@
                             </div>
                         </div>
                     </div>
+                    <div id="penalty-summary" class="penalty-summary" hidden></div>
                 </div>
                 <div class="result-actions">
                     <button id="btn-retry" class="game-action-primary" type="button">
@@ -98,37 +144,49 @@
 
         <!-- 対戦設定 -->
         <div id="settings-panel" class="settings-panel">
-            <h2 class="settings-heading">対戦設定</h2>
+            <h2 class="settings-heading">Game rules</h2>
 
             <!-- アクションボタン -->
             <div class="settings-body">
                 <div class="game-settings">
                     <div class="setting-control">
-                        <span id="player-order-label" class="setting-label">プレイヤーの順番</span>
+                        <span id="player-count-label" class="setting-label">Mode</span>
+                        <div class="choice-group" role="group" aria-labelledby="player-count-label" data-select="player-count">
+                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true">Single (Player vs AI)</button>
+                            <button class="diff-btn" type="button" data-value="2" aria-pressed="false">Multi (Player vs Player)</button>
+                        </div>
+                        <select id="player-count" class="hidden" aria-hidden="true" tabindex="-1">
+                            <option value="1" selected>1人</option>
+                            <option value="2">2人</option>
+                        </select>
+                    </div>
+
+                    <div id="player-order-control" class="setting-control">
+                        <span id="player-order-label" class="setting-label">Player turn order</span>
                         <div class="choice-group" role="group" aria-labelledby="player-order-label" data-select="player-order">
-                            <button class="diff-btn" type="button" data-value="first" aria-pressed="true">先手</button>
-                            <button class="diff-btn" type="button" data-value="second" aria-pressed="false">後手</button>
+                            <button class="diff-btn" type="button" data-value="first" aria-pressed="true">First</button>
+                            <button class="diff-btn" type="button" data-value="second" aria-pressed="false">Second</button>
                         </div>
                         <select id="player-order" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="first" selected>先手</option>
-                            <option value="second">後手</option>
+                            <option value="first" selected>First</option>
+                            <option value="second">Second</option>
                         </select>
                     </div>
 
                     <div class="setting-control">
-                        <span id="player-color-label" class="setting-label">プレイヤーの色</span>
+                        <span id="player-color-label" class="setting-label">Player colour</span>
                         <div class="choice-group" role="group" aria-labelledby="player-color-label" data-select="player-color">
-                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true">黒</button>
-                            <button class="diff-btn" type="button" data-value="-1" aria-pressed="false">白</button>
+                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true">Black</button>
+                            <button class="diff-btn" type="button" data-value="-1" aria-pressed="false">White</button>
                         </div>
                         <select id="player-color" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="1" selected>黒</option>
-                            <option value="-1">白</option>
+                            <option value="1" selected>Black</option>
+                            <option value="-1">White</option>
                         </select>
                     </div>
 
-                    <div class="setting-control">
-                        <span id="ai-difficulty-label" class="setting-label">AIの難易度</span>
+                    <div id="ai-difficulty-control" class="setting-control">
+                        <span id="ai-difficulty-label" class="setting-label">Difficulty</span>
                         <div class="choice-group" role="group" aria-labelledby="ai-difficulty-label" data-select="ai-difficulty">
                             <button class="diff-btn" type="button" data-value="easy" aria-pressed="false">Easy</button>
                             <button class="diff-btn" type="button" data-value="normal" aria-pressed="true">Normal</button>
@@ -140,11 +198,48 @@
                             <option value="hard">Hard</option>
                         </select>
                     </div>
+
+                    <div class="setting-control">
+                        <span id="time-limit-enabled-label" class="setting-label">Use time limit</span>
+                        <div class="choice-group" role="group" aria-labelledby="time-limit-enabled-label" data-select="time-limit-enabled">
+                            <button class="diff-btn" type="button" data-value="off" aria-pressed="true">False</button>
+                            <button class="diff-btn" type="button" data-value="on" aria-pressed="false">True</button>
+                        </div>
+                        <select id="time-limit-enabled" class="hidden" aria-hidden="true" tabindex="-1">
+                            <option value="off" selected>False</option>
+                            <option value="on">True</option>
+                        </select>
+                    </div>
+
+                    <div id="time-limit-inputs" class="time-limit-inputs" hidden>
+                        <div class="time-limit-grid">
+                            <div class="setting-control">
+                                <label for="move-time-limit" class="setting-label">Limit sec/move</label>
+                                <div class="number-input-wrap">
+                                    <input id="move-time-limit" class="setting-input" type="number" min="0" step="0.1" value="5" inputmode="decimal">
+                                    <span class="input-unit">s</span>
+                                </div>
+                            </div>
+
+                            <div class="setting-control">
+                                <label for="total-time-limit" class="setting-label">Total Limit</label>
+                                <div class="number-input-wrap">
+                                    <input id="total-time-limit" class="setting-input" type="number" min="0" step="1" value="30" inputmode="numeric">
+                                    <span class="input-unit">s</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="setting-hint">
+                            If both are active, Limit sec/move is spent first. Exceeding the limits damages you.
+                            <span id="ai-time-hint">In single-player mode, AI uses 2-6s (depends on difficulty) ±10% per move.</span>
+                        </p>
+                    </div>
                 </div>
 
                 <div class="settings-action">
                     <button id="btn-new-game" class="game-action-primary" type="button">
-                        対局開始
+                        BATTLE
                     </button>
                 </div>
             </div>

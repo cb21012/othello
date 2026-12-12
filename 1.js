@@ -36,12 +36,15 @@ let playerColor = BLACK;
 let playerOrder = "first";
 let aiDifficulty = "normal";
 let timeLimitEnabled = false;
+let timeoutRule = "penalty";
 let moveTimeLimitMs = 0;
 let totalTimeLimitMs = 0;
 let totalRemainingMs = { [BLACK]: 0, [WHITE]: 0 };
 let overtimeMs = { [BLACK]: 0, [WHITE]: 0 };
+let timeoutPassFloorPlayer = null;
 let turnStartTime = null;
 let timerInterval = null;
+let turnTimeoutTimer = null;
 let blackScore = 0;
 let whiteScore = 0;
 let history = [];
@@ -93,21 +96,23 @@ const boardSection = $("board-section");
 const settingsPanel = $("settings-panel");
 const gameControls = $("game-controls");
 const resultPanel = $("result-panel");
+const resultBanner = $("result-banner");
 const playerCountSelect = $("player-count");
 const playerOrderSelect = $("player-order");
 const playerColorSelect = $("player-color");
 const aiDifficultySelect = $("ai-difficulty");
 const timeLimitEnabledSelect = $("time-limit-enabled");
+const timeoutRuleSelect = $("timeout-rule");
 const timeLimitInputs = $("time-limit-inputs");
 const moveTimeLimitInput = $("move-time-limit");
 const totalTimeLimitInput = $("total-time-limit");
+const timeLimitRuleHint = $("time-limit-rule-hint");
 const aiTimeHint = $("ai-time-hint");
 const playerOrderControl = $("player-order-control");
 const playerColorLabel = $("player-color-label");
 const aiDifficultyControl = $("ai-difficulty-control");
 const themeToggle = $("theme-toggle");
 const themeIcon = $("theme-icon");
-const themeLabel = $("theme-label");
 const labelBlack = $("label-black");
 const labelWhite = $("label-white");
 const toastContainer = $("toast-container");
@@ -118,9 +123,7 @@ function applyTheme(theme) {
     const isDark = theme === "dark";
     document.body.classList.toggle("dark", isDark);
     themeToggle.setAttribute("aria-pressed", String(isDark));
-    themeToggle.setAttribute("aria-label", `${isDark ? "ライト" : "ダーク"}モードに切り替え`);
     themeIcon.textContent = isDark ? "☀" : "☾";
-    themeLabel.textContent = isDark ? "ライト" : "ダーク";
 }
 
 function isTwoPlayerMode() {
@@ -129,6 +132,18 @@ function isTwoPlayerMode() {
 
 function isHumanTurn() {
     return isTwoPlayerMode() || currentPlayer === playerColor;
+}
+
+function isForcePassMode() {
+    return timeLimitEnabled && timeoutRule === "pass";
+}
+
+function isOutOfTimeForPlacement(player) {
+    return isForcePassMode() && moveTimeLimitMs === 0 && totalRemainingMs[player] <= 0;
+}
+
+function getTurnTimeBudgetMs(player) {
+    return moveTimeLimitMs + totalRemainingMs[player];
 }
 
 function parseTimeLimitMs(rawValue, stepSeconds) {
@@ -182,7 +197,20 @@ function formatOvertime(ms) {
 function stopTurnTimer() {
     clearInterval(timerInterval);
     timerInterval = null;
+    clearTimeout(turnTimeoutTimer);
+    turnTimeoutTimer = null;
     turnStartTime = null;
+}
+
+function handleTurnTimerTick() {
+    if (isForcePassMode() && !isGameOver && isHumanTurn() && turnStartTime !== null) {
+        const elapsedMs = performance.now() - turnStartTime;
+        if (elapsedMs >= getTurnTimeBudgetMs(currentPlayer)) {
+            executeTimeoutPass();
+            return;
+        }
+    }
+    renderTimerPanel();
 }
 
 function startTurnTimer() {
@@ -195,9 +223,17 @@ function startTurnTimer() {
         renderTimerPanel();
         return;
     }
+    if (isForcePassMode()) {
+        const budgetMs = getTurnTimeBudgetMs(currentPlayer);
+        if (budgetMs <= 0) {
+            executeTimeoutPass();
+            return;
+        }
+        turnTimeoutTimer = setTimeout(handleTurnTimerTick, budgetMs);
+    }
     turnStartTime = performance.now();
     renderTimerPanel();
-    timerInterval = setInterval(renderTimerPanel, 50);
+    timerInterval = setInterval(handleTurnTimerTick, 50);
 }
 
 function renderTimerPanel() {
@@ -268,15 +304,21 @@ function renderTimerPanel() {
             side.totalVal.textContent = formatRemainingTime(state.totalRemaining);
         }
 
-        const hasOvertime = state.totalOvertime > 0;
-        side.overtime.hidden = !hasOvertime;
-        if (hasOvertime) {
+        const outOfTime = isOutOfTimeForPlacement(side.color);
+        const hasOvertime = !isForcePassMode() && state.totalOvertime > 0;
+        if (outOfTime) {
+            side.overtime.hidden = false;
+            side.overtime.textContent = "Out of time";
+        } else if (hasOvertime) {
+            side.overtime.hidden = false;
             side.overtime.textContent = `+${formatOvertime(state.totalOvertime)}`;
+        } else {
+            side.overtime.hidden = true;
         }
 
         const availableNow = state.moveRemaining + state.totalRemaining;
-        const isInOvertimeNow = state.turnOvertime > 0 || (isGameOver && state.totalOvertime > 0);
-        const isLow = isActive && !isAiSide && state.turnOvertime === 0 && availableNow > 0 && availableNow <= 3000;
+        const isInOvertimeNow = outOfTime || (!isForcePassMode() && (state.turnOvertime > 0 || (isGameOver && state.totalOvertime > 0)));
+        const isLow = isActive && !isAiSide && !isInOvertimeNow && availableNow > 0 && availableNow <= 3000;
 
         side.card.dataset.active = String(isActive);
         side.card.dataset.overtime = String(isInOvertimeNow);
@@ -285,7 +327,7 @@ function renderTimerPanel() {
 }
 
 function renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack) {
-    if (!timeLimitEnabled) {
+    if (!timeLimitEnabled || timeoutRule !== "penalty") {
         penaltySummaryEl.hidden = true;
         penaltySummaryEl.innerHTML = "";
         return;
@@ -312,10 +354,14 @@ function renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack) {
 
 function updateSettingsUI() {
     const isTwoPlayer = playerCountSelect.value === "2";
+    const isForcePass = timeoutRuleSelect.value === "pass";
     playerOrderControl.hidden = isTwoPlayer;
     aiDifficultyControl.hidden = isTwoPlayer;
     playerColorLabel.textContent = isTwoPlayer ? "First player colour" : "Player colour";
     timeLimitInputs.hidden = timeLimitEnabledSelect.value !== "on";
+    timeLimitRuleHint.textContent = isForcePass
+        ? "If both are active, Limit sec/move is spent first. Timeout forces a skip with massive damage. When Limit sec/move setting is set to 0s, players run out of time never get another turn."
+        : "If both are active, Limit sec/move is spent first. Exceeding the limits damages you.";
     aiTimeHint.hidden = isTwoPlayer;
 }
 
@@ -341,7 +387,7 @@ document.querySelectorAll(".choice-group").forEach(group => {
         if (!button || !group.contains(button)) return;
         select.value = button.dataset.value;
         syncButtons();
-        if (select === playerCountSelect || select === timeLimitEnabledSelect) {
+        if (select === playerCountSelect || select === timeLimitEnabledSelect || select === timeoutRuleSelect) {
             updateSettingsUI();
         }
     });
@@ -383,7 +429,7 @@ function initGame() {
         : 0;
 
     if (nextTimeLimitEnabled && nextMoveTimeLimitMs === 0 && nextTotalTimeLimitMs === 0) {
-        showToast("制限時間が有効のときは、各手または合計の制限時間を設定してください");
+        showToast(`You must set Limit sec/move or Total limit when "Use time limit" is enabled`);
         moveTimeLimitInput.focus();
         return false;
     }
@@ -401,10 +447,12 @@ function initGame() {
     playerOrder = playerOrderSelect.value;
     aiDifficulty = aiDifficultySelect.value;
     timeLimitEnabled = nextTimeLimitEnabled;
+    timeoutRule = nextTimeLimitEnabled ? timeoutRuleSelect.value : "penalty";
     moveTimeLimitMs = nextMoveTimeLimitMs;
     totalTimeLimitMs = nextTotalTimeLimitMs;
     totalRemainingMs = { [BLACK]: totalTimeLimitMs, [WHITE]: totalTimeLimitMs };
     overtimeMs = { [BLACK]: 0, [WHITE]: 0 };
+    timeoutPassFloorPlayer = null;
     currentPlayer = isTwoPlayerMode()
         ? playerColor
         : (playerOrder === "first" ? playerColor : -playerColor);
@@ -418,6 +466,7 @@ function initGame() {
     clearTimeout(aiMoveTimeout);
     penaltySummaryEl.hidden = true;
     penaltySummaryEl.innerHTML = "";
+    resultBanner.textContent = "";
     resetScoreGauge();
 
     updateScreenMode();
@@ -429,7 +478,7 @@ function initGame() {
 function updateScreenMode() {
     settingsPanel.hidden = isGameStarted;
     boardSection.hidden = !isGameStarted;
-    statusBanner.hidden = !isGameStarted;
+    statusBanner.hidden = !isGameStarted || isGameOver;
     timerPanel.hidden = !isGameStarted || !timeLimitEnabled;
     gameControls.hidden = !isGameStarted || isGameOver;
     resultPanel.hidden = !isGameStarted || !isGameOver;
@@ -501,6 +550,11 @@ function getValidMoves(b, player) {
         }
     }
     return moves;
+}
+
+function getPlayableMoves(b, player) {
+    if (isOutOfTimeForPlacement(player)) return [];
+    return getValidMoves(b, player);
 }
 
 /**
@@ -622,6 +676,28 @@ function compressScoreChange(change) {
     return Math.sign(change) * compressed;
 }
 
+function calculateMoveScore(b, r, c, flips, mover, scoreBefore = evaluatePosition(b, mover, mover)) {
+    const nextBoard = simulateMove(b, r, c, mover, flips);
+    const scoreAfter = evaluatePosition(nextBoard, -mover, mover);
+    const delta = compressScoreChange(scoreAfter - scoreBefore);
+    const emptyCount = nextBoard.flat().filter(cell => cell === EMPTY).length;
+    const dsi = delta >= 0 ? 1 : -1;
+    return dsi * (Math.abs(delta) ** (1 + emptyCount / 40));
+}
+
+function calculateTimeoutPassPenaltyScore(b, mover, moves = getValidMoves(b, mover)) {
+    if (moves.length === 0) return 0;
+    const scoreBefore = evaluatePosition(b, mover, mover);
+    let worstScore = Infinity;
+    for (const move of moves) {
+        const moveScore = calculateMoveScore(b, move.r, move.c, move.flips, mover, scoreBefore);
+        if (moveScore < worstScore) {
+            worstScore = moveScore;
+        }
+    }
+    return worstScore < 0 ? worstScore : 0;
+}
+
 function chooseAiMove(moves) {
     if (aiDifficulty === "easy") {
         const ranked = moves.map(move => ({
@@ -660,14 +736,15 @@ function chooseAiMove(moves) {
  * 盤面とUIの全体更新
  */
 function updateGameState(flippedCoords = []) {
-    const validMoves = getValidMoves(board, currentPlayer);
+    const validMoves = getPlayableMoves(board, currentPlayer);
     if (validMoves.length === 0) {
-        const opponentMoves = getValidMoves(board, -currentPlayer);
+        const opponentMoves = getPlayableMoves(board, -currentPlayer);
         if (opponentMoves.length === 0) {
             stopTurnTimer();
             isGameOver = true;
-            const blackPenaltyToWhite = timeLimitEnabled ? overtimeMs[BLACK] * OVERTIME_PENALTY_PER_MS : 0;
-            const whitePenaltyToBlack = timeLimitEnabled ? overtimeMs[WHITE] * OVERTIME_PENALTY_PER_MS : 0;
+            const applyOvertimePenalty = timeLimitEnabled && timeoutRule === "penalty";
+            const blackPenaltyToWhite = applyOvertimePenalty ? overtimeMs[BLACK] * OVERTIME_PENALTY_PER_MS : 0;
+            const whitePenaltyToBlack = applyOvertimePenalty ? overtimeMs[WHITE] * OVERTIME_PENALTY_PER_MS : 0;
             const finalBlackScore = blackScore + whitePenaltyToBlack;
             const finalWhiteScore = whiteScore + blackPenaltyToWhite;
             const [displayBlackScore, displayWhiteScore] = getDisplayScores(finalBlackScore, finalWhiteScore);
@@ -699,13 +776,25 @@ function updateGameState(flippedCoords = []) {
                         ? "You lose"
                         : "Draw";
             }
-            statusBanner.textContent = resultText;
-            statusBanner.dataset.state = "gameover";
+            resultBanner.textContent = resultText;
             showToast(resultText, 4000);
             return;
         } else {
             const passPlayerName = currentPlayer === BLACK ? "Black" : "White";
-            showToast(`${passPlayerName} was skipped: No spaces available`);
+            const rawValidMoves = isOutOfTimeForPlacement(currentPlayer)
+                ? getValidMoves(board, currentPlayer)
+                : [];
+            const skippedByTimeout = rawValidMoves.length > 0;
+            if (skippedByTimeout) {
+                const timeoutScore = calculateTimeoutPassPenaltyScore(board, currentPlayer, rawValidMoves);
+                if (currentPlayer === BLACK) blackScore += timeoutScore;
+                else whiteScore += timeoutScore;
+                timeoutPassFloorPlayer = -currentPlayer;
+            }
+            const passReason = skippedByTimeout
+                ? "Out of time"
+                : "No spaces available";
+            showToast(`${passPlayerName} was skipped: ${passReason}`);
             currentPlayer = -currentPlayer;
             updateGameState(flippedCoords);
             return;
@@ -740,8 +829,8 @@ function resetScoreGauge() {
     scoreGaugeWhiteEl.style.width = "50%";
     gaugePercentBlackEl.textContent = "Black 50.0%";
     gaugePercentWhiteEl.textContent = "50.0% White";
-    gaugeDiffEl.textContent = "同点 (差 0)";
-    scoreGaugeBarEl.setAttribute("aria-label", "スコア割合 Black 50.0%、White 50.0%");
+    gaugeDiffEl.textContent = "Draw!";
+    scoreGaugeBarEl.setAttribute("aria-label", "Score proportion -> Black 50.0%、White 50.0%");
 }
 
 function updateScoreGauge(displayBlack, displayWhite, animate = false) {
@@ -765,7 +854,7 @@ function updateScoreGauge(displayBlack, displayWhite, animate = false) {
             : absDiff.toFixed(1);
 
     let leader = "draw";
-    let diffText = "同点 (差 0)";
+    let diffText = "Draw!";
     if (diff > 1e-9) {
         leader = "black";
         diffText = `Black +${diffFormatted}`;
@@ -780,7 +869,7 @@ function updateScoreGauge(displayBlack, displayWhite, animate = false) {
     gaugeDiffEl.textContent = diffText;
     scoreGaugeBarEl.setAttribute(
         "aria-label",
-        `スコア割合 Black ${blackPercent.toFixed(1)}%、White ${whitePercent.toFixed(1)}%、${diffText}`
+        `Score proportion -> Black ${blackPercent.toFixed(1)}%、White ${whitePercent.toFixed(1)}%、${diffText}`
     );
 
     const applyWidths = () => {
@@ -891,14 +980,49 @@ function renderBoard(flippedCoords = []) {
  */
 function handleCellClick(r, c) {
     if (isGameOver || (!isTwoPlayerMode() && currentPlayer !== playerColor)) return;
+    if (isOutOfTimeForPlacement(currentPlayer)) return;
     const flips = getFlippableDiscs(board, r, c, currentPlayer);
     if (flips.length === 0) return;
 
     const elapsedMs = (timeLimitEnabled && turnStartTime !== null)
         ? Math.round(performance.now() - turnStartTime)
         : 0;
+    if (isForcePassMode() && elapsedMs >= getTurnTimeBudgetMs(currentPlayer)) {
+        executeTimeoutPass();
+        return;
+    }
     stopTurnTimer();
     executeMove(r, c, flips, elapsedMs);
+}
+
+function executeTimeoutPass() {
+    if (isGameOver || !isForcePassMode()) return;
+    stopTurnTimer();
+    clearTimeout(aiMoveTimeout);
+
+    const mover = currentPlayer;
+    const timeoutScore = calculateTimeoutPassPenaltyScore(board, mover);
+    history.push({
+        board: board.map(row => [...row]),
+        currentPlayer: currentPlayer,
+        lastMove: lastMove ? { ...lastMove } : null,
+        blackScore: blackScore,
+        whiteScore: whiteScore,
+        totalRemainingMs: { ...totalRemainingMs },
+        overtimeMs: { ...overtimeMs },
+        timeoutPassFloorPlayer: timeoutPassFloorPlayer,
+        moveScores: moveScores.map(row => [...row]),
+        moveOwners: moveOwners.map(row => [...row])
+    });
+
+    if (mover === BLACK) blackScore += timeoutScore;
+    else whiteScore += timeoutScore;
+    totalRemainingMs[mover] = 0;
+    timeoutPassFloorPlayer = -mover;
+    const passPlayerName = mover === BLACK ? "Black" : "White";
+    showToast(`${passPlayerName} was skipped: Time out`);
+    currentPlayer = -mover;
+    updateGameState();
 }
 
 /**
@@ -906,13 +1030,11 @@ function handleCellClick(r, c) {
  */
 function executeMove(r, c, flips, elapsedMs = 0) {
     const mover = currentPlayer;
-    const scoreBefore = evaluatePosition(board, mover, mover);
     const nextBoard = simulateMove(board, r, c, mover, flips);
-    const scoreAfter = evaluatePosition(nextBoard, -mover, mover);
-    const delta = compressScoreChange(scoreAfter - scoreBefore);
-    const emptyCount = nextBoard.flat().filter(cell => cell === EMPTY).length;
-    const dsi = delta >= 0 ? 1 : -1;
-    const weightedDelta = dsi * (Math.abs(delta) ** (1 + emptyCount / 40));
+    let weightedDelta = calculateMoveScore(board, r, c, flips, mover);
+    if (timeoutPassFloorPlayer === mover && weightedDelta < 0) {
+        weightedDelta = 0;
+    }
 
     history.push({
         board: board.map(row => [...row]),
@@ -922,6 +1044,7 @@ function executeMove(r, c, flips, elapsedMs = 0) {
         whiteScore: whiteScore,
         totalRemainingMs: { ...totalRemainingMs },
         overtimeMs: { ...overtimeMs },
+        timeoutPassFloorPlayer: timeoutPassFloorPlayer,
         moveScores: moveScores.map(row => [...row]),
         moveOwners: moveOwners.map(row => [...row])
     });
@@ -929,9 +1052,12 @@ function executeMove(r, c, flips, elapsedMs = 0) {
     if (timeLimitEnabled) {
         const consumed = computeTimeConsumption(mover, elapsedMs);
         totalRemainingMs[mover] = consumed.totalRemaining;
-        overtimeMs[mover] = consumed.totalOvertime;
+        if (timeoutRule === "penalty") {
+            overtimeMs[mover] = consumed.totalOvertime;
+        }
     }
 
+    timeoutPassFloorPlayer = null;
     board = nextBoard;
     if (mover === BLACK) blackScore += weightedDelta;
     else whiteScore += weightedDelta;
@@ -944,13 +1070,17 @@ function executeMove(r, c, flips, elapsedMs = 0) {
 
 function performAiMove() {
     if (isGameOver || isTwoPlayerMode() || currentPlayer === playerColor) return;
-    const moves = getValidMoves(board, currentPlayer);
+    const moves = getPlayableMoves(board, currentPlayer);
     if (moves.length === 0) {
         updateGameState();
         return;
     }
-    const move = chooseAiMove(moves);
     const aiElapsedMs = timeLimitEnabled ? AI_MOVE_TIME_MS[aiDifficulty] * (0.2*Math.random() + 0.9) : 0;
+    if (isForcePassMode() && aiElapsedMs >= getTurnTimeBudgetMs(currentPlayer)) {
+        executeTimeoutPass();
+        return;
+    }
+    const move = chooseAiMove(moves);
     executeMove(move.r, move.c, move.flips, aiElapsedMs);
 }
 
@@ -989,6 +1119,7 @@ btnUndo.addEventListener("click", () => {
     overtimeMs = prev.overtimeMs
         ? { ...prev.overtimeMs }
         : { [BLACK]: 0, [WHITE]: 0 };
+    timeoutPassFloorPlayer = prev.timeoutPassFloorPlayer ?? null;
     moveScores = prev.moveScores
         ? prev.moveScores.map(row => [...row])
         : Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -999,6 +1130,7 @@ btnUndo.addEventListener("click", () => {
     clearTimeout(aiMoveTimeout);
     penaltySummaryEl.hidden = true;
     penaltySummaryEl.innerHTML = "";
+    resultBanner.textContent = "";
     resetScoreGauge();
     updateScreenMode();
     updateGameState();

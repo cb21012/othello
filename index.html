@@ -21,9 +21,8 @@
             <div id="status-banner" class="status-banner" hidden>
                 黒の番です
             </div>
-            <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="true" aria-label="ライトモードに切り替え">
+            <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="true">
                 <span id="theme-icon" aria-hidden="true">☀</span>
-                <span id="theme-label">ライト</span>
             </button>
         </div>
     </header>
@@ -100,6 +99,7 @@
             <!-- 終局時のみスコアと次の操作を表示 -->
             <div id="result-panel" class="result-panel" hidden>
                 <div class="score-panel">
+                    <div id="result-banner" class="result-banner" role="status" aria-live="polite"></div>
                     <!-- スコア割合ゲージ（ゲージ内にスコアを表示） -->
                     <div id="score-gauge" class="score-gauge" data-leader="draw">
                         <div class="score-gauge-meta">
@@ -230,8 +230,20 @@
                             </div>
                         </div>
 
+                        <div class="setting-control">
+                            <span id="timeout-rule-label" class="setting-label">Timeout rule</span>
+                            <div class="choice-group" role="group" aria-labelledby="timeout-rule-label" data-select="timeout-rule">
+                                <button class="diff-btn" type="button" data-value="penalty" aria-pressed="true">Penalty</button>
+                                <button class="diff-btn" type="button" data-value="pass" aria-pressed="false">Skip</button>
+                            </div>
+                            <select id="timeout-rule" class="hidden" aria-hidden="true" tabindex="-1">
+                                <option value="penalty" selected>Penalty</option>
+                                <option value="pass">Force pass</option>
+                            </select>
+                        </div>
+
                         <p class="setting-hint">
-                            If both are active, Limit sec/move is spent first. Exceeding the limits damages you.
+                            <span id="time-limit-rule-hint">If both are active, Limit sec/move is spent first. Exceeding the limits damages you.</span>
                             <span id="ai-time-hint">In single-player mode, AI uses 2-6s (depends on difficulty) ±10% per move.</span>
                         </p>
                     </div>

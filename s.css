@@ -31,6 +31,10 @@ button {
     transition: all 0.15s ease;
 }
 
+button:hover {
+    background-color: #0008;
+}
+
 button:disabled {
     cursor: not-allowed;
 }
@@ -107,13 +111,6 @@ button:disabled {
     border-color: rgba(56, 189, 248, 0.6);
     font-weight: 700;
     color: #0369a1;
-}
-
-.status-banner[data-state="gameover"] {
-    background-color: rgba(234, 179, 8, 0.2);
-    border-color: #eab308;
-    font-weight: 700;
-    color: #92400e;
 }
 
 .theme-toggle {
@@ -468,16 +465,9 @@ button:disabled {
 .btn-undo {
     padding: 0.625rem 0.75rem;
     border-radius: 0.75rem;
-    background-color: #e2e8f0;
-    color: #334155;
     font-weight: 600;
     font-size: 0.875rem;
     line-height: 1.25rem;
-    transition: all 0.15s ease;
-}
-
-.btn-undo:hover {
-    background-color: #cbd5e1;
 }
 
 .btn-undo:disabled {
@@ -507,6 +497,18 @@ button:disabled {
     flex-direction: column;
     gap: 1rem;
     margin-top: 1rem;
+}
+
+.result-banner {
+    margin-bottom: 1rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid #e2e8f0;
+    color: #08f;
+    font-size: 3rem;
+    line-height: 2rem;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.01em;
 }
 
 .score-panel {
@@ -984,6 +986,10 @@ body.dark button {
     color: #fff;
 }
 
+body.dark button:hover {
+    background-color: #fff8;
+}
+
 body.dark .app-title {
     color: #fff;
 }
@@ -1012,10 +1018,9 @@ body.dark .status-banner[data-state="white"] {
     color: #7dd3fc;
 }
 
-body.dark .status-banner[data-state="gameover"] {
-    background-color: rgba(234, 179, 8, 0.2);
-    border-color: #eab308;
-    color: #fde047;
+body.dark .result-banner {
+    border-bottom-color: #334155;
+    color: #0f4;
 }
 
 body.dark .score-panel,
@@ -1122,15 +1127,6 @@ body.dark .score-gauge-fill-white {
 body.dark .score-gauge-midline {
     background-color: #facc15;
     box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
-}
-
-body.dark .btn-undo {
-    background-color: #334155;
-    color: #fff;
-}
-
-body.dark .btn-undo:hover {
-    background-color: #475569;
 }
 
 body.dark .btn-reset {

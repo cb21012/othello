@@ -227,9 +227,9 @@ button:disabled {
 }
 
 .timer-card[data-overtime="true"] {
-    border-color: #ef4444;
-    background-color: #fef2f2;
-    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.16);
+    border-color: #f00 !important;
+    background-color: #f004 !important;
+    box-shadow: 0 0 0 2px #f003 !important;
 }
 
 .timer-card-header {
@@ -323,7 +323,7 @@ button:disabled {
 }
 
 .timer-card[data-overtime="true"] .timer-row-value {
-    color: #dc2626;
+    color: #f00;
 }
 
 .board-wrapper {
@@ -1171,12 +1171,6 @@ body.dark .timer-card[data-low="true"][data-overtime="false"] {
     background-color: rgba(120, 53, 15, 0.35);
 }
 
-body.dark .timer-card[data-overtime="true"] {
-    border-color: #f87171;
-    background-color: rgba(127, 29, 29, 0.38);
-    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.22);
-}
-
 body.dark .timer-disc.black {
     border-color: #475569;
 }
@@ -1193,10 +1187,6 @@ body.dark .timer-row-label {
 
 body.dark .timer-card[data-low="true"][data-overtime="false"] .timer-row-value {
     color: #fcd34d;
-}
-
-body.dark .timer-card[data-overtime="true"] .timer-row-value {
-    color: #fca5a5;
 }
 
 body.dark .timer-overtime {

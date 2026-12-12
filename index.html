@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OTHELLO</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="s.css">
 </head>
 <body class="app-body dark">
@@ -14,15 +15,20 @@
         <div>
             <h1 class="app-title">
                 <span class="status-dot"></span>
-                OTHELLO
+                <span data-i18n="title">OTHELLO</span>
             </h1>
         </div>
         <div class="header-actions">
-            <div id="status-banner" class="status-banner" hidden>
-                黒の番です
-            </div>
-            <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="true">
-                <span id="theme-icon" aria-hidden="true">☀</span>
+            <div id="status-banner" class="status-banner" hidden></div>
+            <button id="lang-toggle" class="theme-toggle lang-toggle" type="button" data-i18n-aria="langToggleAria">
+                <span class="lang-option" data-lang="en">EN</span>
+                <span class="lang-sep" aria-hidden="true">/</span>
+                <span class="lang-option" data-lang="ja">JA</span>
+            </button>
+            <button id="theme-toggle" class="theme-toggle theme-mode-toggle" type="button" aria-pressed="true" data-i18n-aria="themeToggleAria">
+                <span class="theme-option" data-theme="dark" aria-hidden="true"><i class="ri-moon-line"></i></span>
+                <span class="theme-sep" aria-hidden="true">/</span>
+                <span class="theme-option" data-theme="light" aria-hidden="true"><i class="ri-sun-line"></i></span>
             </button>
         </div>
     </header>
@@ -38,18 +44,18 @@
                     <div class="timer-card-header">
                         <div class="timer-player">
                             <span class="timer-disc black" aria-hidden="true"></span>
-                            <span id="timer-label-black" class="timer-player-name">Black</span>
+                            <span id="timer-label-black" class="timer-player-name" data-i18n="black">Black</span>
                             <span id="timer-ai-note-black" class="timer-ai-note" hidden></span>
                         </div>
                         <span id="timer-overtime-black" class="timer-overtime" hidden>+0.0s</span>
                     </div>
                     <div class="timer-values">
                         <div id="timer-move-row-black" class="timer-row">
-                            <span class="timer-row-label">Move</span>
+                            <span class="timer-row-label" data-i18n="timerMove">Move</span>
                             <span id="timer-move-black" class="timer-row-value">0.0s</span>
                         </div>
                         <div id="timer-total-row-black" class="timer-row">
-                            <span class="timer-row-label">Total</span>
+                            <span class="timer-row-label" data-i18n="timerTotal">Total</span>
                             <span id="timer-total-black" class="timer-row-value">0.0s</span>
                         </div>
                     </div>
@@ -59,18 +65,18 @@
                     <div class="timer-card-header">
                         <div class="timer-player">
                             <span class="timer-disc white" aria-hidden="true"></span>
-                            <span id="timer-label-white" class="timer-player-name">White</span>
+                            <span id="timer-label-white" class="timer-player-name" data-i18n="white">White</span>
                             <span id="timer-ai-note-white" class="timer-ai-note" hidden></span>
                         </div>
                         <span id="timer-overtime-white" class="timer-overtime" hidden>+0.0s</span>
                     </div>
                     <div class="timer-values">
                         <div id="timer-move-row-white" class="timer-row">
-                            <span class="timer-row-label">Move</span>
+                            <span class="timer-row-label" data-i18n="timerMove">Move</span>
                             <span id="timer-move-white" class="timer-row-value">0.0s</span>
                         </div>
                         <div id="timer-total-row-white" class="timer-row">
-                            <span class="timer-row-label">Total</span>
+                            <span class="timer-row-label" data-i18n="timerTotal">Total</span>
                             <span id="timer-total-white" class="timer-row-value">0.0s</span>
                         </div>
                     </div>
@@ -88,10 +94,10 @@
 
             <!-- 対局中の操作 -->
             <div id="game-controls" class="game-controls" hidden>
-                <button id="btn-undo" class="btn-undo" type="button">
+                <button id="btn-undo" class="btn-undo" type="button" data-i18n="undo">
                     Undo
                 </button>
-                <button id="btn-reset" class="btn-reset" type="button">
+                <button id="btn-reset" class="btn-reset" type="button" data-i18n="reset">
                     Reset
                 </button>
             </div>
@@ -103,11 +109,11 @@
                     <!-- スコア割合ゲージ（ゲージ内にスコアを表示） -->
                     <div id="score-gauge" class="score-gauge" data-leader="draw">
                         <div class="score-gauge-meta">
-                            <span id="gauge-percent-black" class="score-gauge-percent black">黒 50.0%</span>
-                            <span id="gauge-diff" class="score-gauge-diff">同点 (差 0)</span>
-                            <span id="gauge-percent-white" class="score-gauge-percent white">50.0% 白</span>
+                            <span id="gauge-percent-black" class="score-gauge-percent black"></span>
+                            <span id="gauge-diff" class="score-gauge-diff"></span>
+                            <span id="gauge-percent-white" class="score-gauge-percent white"></span>
                         </div>
-                        <div id="score-gauge-bar" class="score-gauge-bar" role="img" aria-label="スコア割合 黒 50.0%、白 50.0%">
+                        <div id="score-gauge-bar" class="score-gauge-bar" role="img">
                             <div id="score-gauge-black" class="score-gauge-fill score-gauge-fill-black" style="width: 50%"></div>
                             <div id="score-gauge-white" class="score-gauge-fill score-gauge-fill-white" style="width: 50%"></div>
                             <div class="score-gauge-midline" aria-hidden="true"></div>
@@ -115,14 +121,14 @@
                                 <div class="score-gauge-side black">
                                     <div class="score-disc-black"></div>
                                     <div class="score-gauge-info">
-                                        <div id="label-black" class="score-gauge-label">黒</div>
-                                        <div id="score-black" class="score-gauge-value" aria-label="黒の累積評価スコア">0</div>
+                                        <div id="label-black" class="score-gauge-label" data-i18n="black">Black</div>
+                                        <div id="score-black" class="score-gauge-value" data-i18n-aria="scoreBlackAria">0</div>
                                     </div>
                                 </div>
                                 <div class="score-gauge-side white">
                                     <div class="score-gauge-info">
-                                        <div id="label-white" class="score-gauge-label">白</div>
-                                        <div id="score-white" class="score-gauge-value" aria-label="白の累積評価スコア">0</div>
+                                        <div id="label-white" class="score-gauge-label" data-i18n="white">White</div>
+                                        <div id="score-white" class="score-gauge-value" data-i18n-aria="scoreWhiteAria">0</div>
                                     </div>
                                     <div class="score-disc-white"></div>
                                 </div>
@@ -132,10 +138,10 @@
                     <div id="penalty-summary" class="penalty-summary" hidden></div>
                 </div>
                 <div class="result-actions">
-                    <button id="btn-retry" class="game-action-primary" type="button">
+                    <button id="btn-retry" class="game-action-primary" type="button" data-i18n="retry">
                         Retry
                     </button>
-                    <button id="btn-home" class="game-action" type="button">
+                    <button id="btn-home" class="game-action" type="button" data-i18n="home">
                         Home
                     </button>
                 </div>
@@ -144,113 +150,113 @@
 
         <!-- 対戦設定 -->
         <div id="settings-panel" class="settings-panel">
-            <h2 class="settings-heading">Game rules</h2>
+            <h2 class="settings-heading" data-i18n="gameRules">Game rules</h2>
 
             <!-- アクションボタン -->
             <div class="settings-body">
                 <div class="game-settings">
                     <div class="setting-control">
-                        <span id="player-count-label" class="setting-label">Mode</span>
+                        <span id="player-count-label" class="setting-label" data-i18n="mode">Mode</span>
                         <div class="choice-group" role="group" aria-labelledby="player-count-label" data-select="player-count">
-                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true">Single (Player vs AI)</button>
-                            <button class="diff-btn" type="button" data-value="2" aria-pressed="false">Multi (Player vs Player)</button>
+                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true" data-i18n="modeSingle">Single (Player vs AI)</button>
+                            <button class="diff-btn" type="button" data-value="2" aria-pressed="false" data-i18n="modeMulti">Multi (Player vs Player)</button>
                         </div>
                         <select id="player-count" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="1" selected>1人</option>
-                            <option value="2">2人</option>
+                            <option value="1" selected data-i18n="modeSingle">Single (Player vs AI)</option>
+                            <option value="2" data-i18n="modeMulti">Multi (Player vs Player)</option>
                         </select>
                     </div>
 
                     <div id="player-order-control" class="setting-control">
-                        <span id="player-order-label" class="setting-label">Player turn order</span>
+                        <span id="player-order-label" class="setting-label" data-i18n="playerOrder">Player turn order</span>
                         <div class="choice-group" role="group" aria-labelledby="player-order-label" data-select="player-order">
-                            <button class="diff-btn" type="button" data-value="first" aria-pressed="true">First</button>
-                            <button class="diff-btn" type="button" data-value="second" aria-pressed="false">Second</button>
+                            <button class="diff-btn" type="button" data-value="first" aria-pressed="true" data-i18n="orderFirst">First</button>
+                            <button class="diff-btn" type="button" data-value="second" aria-pressed="false" data-i18n="orderSecond">Second</button>
                         </div>
                         <select id="player-order" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="first" selected>First</option>
-                            <option value="second">Second</option>
+                            <option value="first" selected data-i18n="orderFirst">First</option>
+                            <option value="second" data-i18n="orderSecond">Second</option>
                         </select>
                     </div>
 
                     <div class="setting-control">
                         <span id="player-color-label" class="setting-label">Player colour</span>
                         <div class="choice-group" role="group" aria-labelledby="player-color-label" data-select="player-color">
-                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true">Black</button>
-                            <button class="diff-btn" type="button" data-value="-1" aria-pressed="false">White</button>
+                            <button class="diff-btn" type="button" data-value="1" aria-pressed="true" data-i18n="black">Black</button>
+                            <button class="diff-btn" type="button" data-value="-1" aria-pressed="false" data-i18n="white">White</button>
                         </div>
                         <select id="player-color" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="1" selected>Black</option>
-                            <option value="-1">White</option>
+                            <option value="1" selected data-i18n="black">Black</option>
+                            <option value="-1" data-i18n="white">White</option>
                         </select>
                     </div>
 
                     <div id="ai-difficulty-control" class="setting-control">
-                        <span id="ai-difficulty-label" class="setting-label">Difficulty</span>
+                        <span id="ai-difficulty-label" class="setting-label" data-i18n="difficulty">Difficulty</span>
                         <div class="choice-group" role="group" aria-labelledby="ai-difficulty-label" data-select="ai-difficulty">
-                            <button class="diff-btn" type="button" data-value="easy" aria-pressed="false">Easy</button>
-                            <button class="diff-btn" type="button" data-value="normal" aria-pressed="true">Normal</button>
-                            <button class="diff-btn" type="button" data-value="hard" aria-pressed="false">Hard</button>
+                            <button class="diff-btn" type="button" data-value="easy" aria-pressed="false" data-i18n="diffEasy">Easy</button>
+                            <button class="diff-btn" type="button" data-value="normal" aria-pressed="true" data-i18n="diffNormal">Normal</button>
+                            <button class="diff-btn" type="button" data-value="hard" aria-pressed="false" data-i18n="diffHard">Hard</button>
                         </div>
                         <select id="ai-difficulty" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="easy">Easy</option>
-                            <option value="normal" selected>Normal</option>
-                            <option value="hard">Hard</option>
+                            <option value="easy" data-i18n="diffEasy">Easy</option>
+                            <option value="normal" selected data-i18n="diffNormal">Normal</option>
+                            <option value="hard" data-i18n="diffHard">Hard</option>
                         </select>
                     </div>
 
                     <div class="setting-control">
-                        <span id="time-limit-enabled-label" class="setting-label">Use time limit</span>
+                        <span id="time-limit-enabled-label" class="setting-label" data-i18n="useTimeLimit">Use time limit</span>
                         <div class="choice-group" role="group" aria-labelledby="time-limit-enabled-label" data-select="time-limit-enabled">
-                            <button class="diff-btn" type="button" data-value="off" aria-pressed="true">False</button>
-                            <button class="diff-btn" type="button" data-value="on" aria-pressed="false">True</button>
+                            <button class="diff-btn" type="button" data-value="off" aria-pressed="true" data-i18n="boolFalse">False</button>
+                            <button class="diff-btn" type="button" data-value="on" aria-pressed="false" data-i18n="boolTrue">True</button>
                         </div>
                         <select id="time-limit-enabled" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="off" selected>False</option>
-                            <option value="on">True</option>
+                            <option value="off" selected data-i18n="boolFalse">False</option>
+                            <option value="on" data-i18n="boolTrue">True</option>
                         </select>
                     </div>
 
                     <div id="time-limit-inputs" class="time-limit-inputs" hidden>
                         <div class="time-limit-grid">
                             <div class="setting-control">
-                                <label for="move-time-limit" class="setting-label">Limit sec/move</label>
+                                <label for="move-time-limit" class="setting-label" data-i18n="limitPerMove">Limit sec/move</label>
                                 <div class="number-input-wrap">
                                     <input id="move-time-limit" class="setting-input" type="number" min="0" step="0.1" value="5" inputmode="decimal">
-                                    <span class="input-unit">s</span>
+                                    <span class="input-unit" data-i18n="secUnit">s</span>
                                 </div>
                             </div>
 
                             <div class="setting-control">
-                                <label for="total-time-limit" class="setting-label">Total Limit</label>
+                                <label for="total-time-limit" class="setting-label" data-i18n="totalLimit">Total Limit</label>
                                 <div class="number-input-wrap">
                                     <input id="total-time-limit" class="setting-input" type="number" min="0" step="1" value="30" inputmode="numeric">
-                                    <span class="input-unit">s</span>
+                                    <span class="input-unit" data-i18n="secUnit">s</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="setting-control">
-                            <span id="timeout-rule-label" class="setting-label">Timeout rule</span>
+                            <span id="timeout-rule-label" class="setting-label" data-i18n="timeoutRule">Timeout rule</span>
                             <div class="choice-group" role="group" aria-labelledby="timeout-rule-label" data-select="timeout-rule">
-                                <button class="diff-btn" type="button" data-value="penalty" aria-pressed="true">Penalty</button>
-                                <button class="diff-btn" type="button" data-value="pass" aria-pressed="false">Skip</button>
+                                <button class="diff-btn" type="button" data-value="penalty" aria-pressed="true" data-i18n="rulePenalty">Penalty</button>
+                                <button class="diff-btn" type="button" data-value="pass" aria-pressed="false" data-i18n="ruleSkip">Skip</button>
                             </div>
                             <select id="timeout-rule" class="hidden" aria-hidden="true" tabindex="-1">
-                                <option value="penalty" selected>Penalty</option>
-                                <option value="pass">Force pass</option>
+                                <option value="penalty" selected data-i18n="rulePenalty">Penalty</option>
+                                <option value="pass" data-i18n="ruleSkip">Skip</option>
                             </select>
                         </div>
 
                         <p class="setting-hint">
-                            <span id="time-limit-rule-hint">If both are active, Limit sec/move is spent first. Exceeding the limits damages you.</span>
-                            <span id="ai-time-hint">In single-player mode, AI uses 2-6s (depends on difficulty) ±10% per move.</span>
+                            <span id="time-limit-rule-hint"></span>
+                            <span id="ai-time-hint" data-i18n="aiTimeHint"></span>
                         </p>
                     </div>
                 </div>
 
                 <div class="settings-action">
-                    <button id="btn-new-game" class="game-action-primary" type="button">
+                    <button id="btn-new-game" class="game-action-primary" type="button" data-i18n="battle">
                         BATTLE
                     </button>
                 </div>
@@ -260,9 +266,7 @@
 
     <!-- メッセージ通知モーダル（alertの代替） -->
     <div id="toast-container" class="toast-container">
-        <div id="toast-message" class="toast-message">
-            メッセージ
-        </div>
+        <div id="toast-message" class="toast-message"></div>
     </div>
 
     <script src="1.js"></script>

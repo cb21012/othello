@@ -133,6 +133,37 @@ button:disabled {
     background: #cbd5e1;
 }
 
+.lang-toggle,
+.theme-mode-toggle {
+    gap: 0.3rem;
+}
+
+.lang-option,
+.theme-option {
+    opacity: 0.48;
+    font-weight: 600;
+    transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.theme-option {
+    display: inline-flex;
+    align-items: center;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.lang-option[data-active="true"],
+.theme-option[data-active="true"] {
+    opacity: 1;
+    font-weight: 800;
+    color: #0f766e;
+}
+
+.lang-sep,
+.theme-sep {
+    opacity: 0.35;
+}
+
 .theme-toggle:focus-visible,
 .game-action:focus-visible,
 .game-action-primary:focus-visible,
@@ -1042,6 +1073,11 @@ body.dark .theme-toggle {
 
 body.dark .theme-toggle:hover {
     background: #334155;
+}
+
+body.dark .lang-option[data-active="true"],
+body.dark .theme-option[data-active="true"] {
+    color: #6ee7b7;
 }
 
 body.dark .game-action {

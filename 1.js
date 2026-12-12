@@ -23,6 +23,90 @@ const WEIGHTS = [
     [100, -40, 20, 5, 5, 20, -40, 100]
 ];
 
+//messages
+const texts = {
+    black: ["Black", "黒"],
+    white: ["White", "白"],
+    spColor: ["Player colour", "プレイヤーの色"],
+    mpColor: ["First player colour", "先手プレイヤーの色"],
+    limitDescP: ["If both are active, Limit sec/move is spent first. Exceeding the limits damages you.", "両方が有効な場合、1手あたりの時間が先に消費される。長考は自身に害を及ぼす。"],
+    limitDescS: [
+        "If both are active, Limit sec/move is spent first. Timeout forces a skip with massive damage. When Limit sec/move setting is set to 0s, players run out of time never get another turn.",
+        "両方が有効な場合、1手あたりの時間が先に消費される。時間切れは大規模な損害と共に順番スキップを生じる。1手あたりの時間が0秒に設定されている状態で時間切れになった場合、自分のターンは決して来なくなる。"
+    ],
+    title: ["OTHELLO", "OTHELLO"],
+    langToggleAria: ["Switch language", "言語を切り替え"],
+    themeToggleAria: ["Toggle dark/light mode", "ダーク/ライトモードを切り替え"],
+    you: ["You", "あなた"],
+    player: ["Player", "プレイヤー"],
+    ai: ["AI", "AI"],
+    secUnit: ["s", "秒"],
+    timerMove: ["Move", "1手"],
+    timerTotal: ["Total", "合計"],
+    timerPlayerLabel: ["{color} ({role})", "{color} ({role})"],
+    timerAiNote: ["{min}~{max}s /Move", "{min}~{max}秒 /手"],
+    outOfTime: ["Out of Life", "落命"],
+    turn2p: ["{color}'s turn", "{color}の番です"],
+    turn1p: ["{color}({role})'s turn", "{color}({role})の番です"],
+    undo: ["Undo", "1手戻す"],
+    reset: ["Reset", "リセット"],
+    retry: ["Retry", "もう一度"],
+    home: ["Home", "ホーム"],
+    blackWon: ["Black won this battle!", "黒が勝利した"],
+    whiteWon: ["White won this battle!", "白が勝利した"],
+    victory: ["Victory!", "勝利"],
+    defeat: ["You lose", "敗戦"],
+    draw: ["Draw", "引き分け"],
+    gaugeDraw: ["Draw!", "同点"],
+    gaugeDiff: ["{color} +{diff}", "{color} +{diff}"],
+    gaugePercentBlack: ["{color} {percent}%", "{color} {percent}%"],
+    gaugePercentWhite: ["{percent}% {color}", "{percent}% {color}"],
+    scoreGaugeAria: [
+        "Score proportion -> {black} {blackPercent}%, {white} {whitePercent}%",
+        "スコア割合 {black} {blackPercent}%、{white} {whitePercent}%"
+    ],
+    scoreGaugeAriaDiff: [
+        "Score proportion -> {black} {blackPercent}%, {white} {whitePercent}%, {diff}",
+        "スコア割合 {black} {blackPercent}%、{white} {whitePercent}%、{diff}"
+    ],
+    scoreBlackAria: ["Black's score", "黒のスコア"],
+    scoreWhiteAria: ["White's score", "白のスコア"],
+    penaltyItem: ["-{time} → -{pts}pts", "-{time} → -{pts}点"],
+    gameRules: ["Game rules", "対戦ルール"],
+    mode: ["Mode", "モード"],
+    modeSingle: ["Single (Player vs AI)", "1人 (プレイヤー vs AI)"],
+    modeMulti: ["Multi (Player vs Player)", "2人 (プレイヤー vs プレイヤー)"],
+    playerOrder: ["Player turn order", "プレイヤーの手番"],
+    orderFirst: ["First", "先手"],
+    orderSecond: ["Second", "後手"],
+    difficulty: ["Difficulty", "難易度"],
+    diffEasy: ["Easy", "簡単"],
+    diffNormal: ["Normal", "普通"],
+    diffHard: ["Hard", "難しい"],
+    useTimeLimit: ["Use time limit", "制限時間の有効"],
+    boolFalse: ["False", "無効"],
+    boolTrue: ["True", "有効"],
+    limitPerMove: ["Limit sec/move", "1手あたりの時間"],
+    totalLimit: ["Total Limit", "合計制限時間"],
+    timeoutRule: ["Timeout rule", "時間切れルール"],
+    rulePenalty: ["Penalty", "罰"],
+    ruleSkip: ["Skip", "パス"],
+    aiTimeHint: [
+        "In single-player mode, AI uses 2-6s (depends on difficulty) ±10% per move.",
+        "1人プレイでは、AIは難易度に応じて1手あたり2〜6秒（±10%）を消費する。"
+    ],
+    battle: ["BATTLE", "対局開始"],
+    toastTimeLimitRequired: [
+        "You must set Limit sec/move or Total limit when \"Use time limit\" is enabled",
+        "「制限時間」が有効な場合、「1手あたりの時間」または「合計制限時間」を設定してください"
+    ],
+    toastSkipped: ["{player} was skipped: {reason}", "{player}がスキップした: {reason}"],
+    reasonNoMoves: ["No spaces available", "場所がない"],
+    reasonTimeout: ["Time limit Exceeded", "制限時間超過"],
+    toastStart: ["Start new battle", "対局開始!"],
+    toastReset: ["The battle has been reset", "対局がリセットされた"]
+};
+
 const SCORE_SEARCH_DEPTH = 3;
 const AI_SEARCH_DEPTH = { easy: 1, normal: 3, hard: 5 };
 const AI_MOVE_TIME_MS = { easy: 6e3, normal: 4e3, hard: 2e3 };
@@ -54,6 +138,9 @@ let isGameOver = false;
 let currentEvaluations = [];
 let aiMoveTimeout = null;
 let gaugeAnimFrame = null;
+let lastGameOverSummary = null;
+let toastTimeout = null;
+let activeToastRenderer = null;
 let moveScores = Array.from({ length: 8 }, () => Array(8).fill(null));
 let moveOwners = Array.from({ length: 8 }, () => Array(8).fill(null));
 
@@ -111,19 +198,62 @@ const aiTimeHint = $("ai-time-hint");
 const playerOrderControl = $("player-order-control");
 const playerColorLabel = $("player-color-label");
 const aiDifficultyControl = $("ai-difficulty-control");
+const langToggle = $("lang-toggle");
 const themeToggle = $("theme-toggle");
-const themeIcon = $("theme-icon");
 const labelBlack = $("label-black");
 const labelWhite = $("label-white");
 const toastContainer = $("toast-container");
 const toastMessage = $("toast-message");
 let currentTheme = window.localStorage.getItem("othello-theme") === "light" ? "light" : "dark";
+let currentLang = window.localStorage.getItem("othello-lang") === "ja" ? "ja" : "en";
+
+function t(key, vars = null) {
+    const entry = texts[key];
+    if (!entry) return key;
+    const text = entry[currentLang === "ja" ? 1 : 0] ?? entry[0];
+    if (!vars) return text;
+    return text.replace(/\{(\w+)\}/g, (_, name) => (name in vars ? vars[name] : `{${name}}`));
+}
+
+function applyLanguage(lang) {
+    currentLang = lang === "ja" ? "ja" : "en";
+    document.documentElement.lang = currentLang;
+    document.title = t("title");
+    langToggle.setAttribute("aria-pressed", String(currentLang === "ja"));
+    langToggle.querySelectorAll(".lang-option").forEach(optionEl => {
+        optionEl.dataset.active = String(optionEl.dataset.lang === currentLang);
+    });
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+        el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach(el => {
+        el.setAttribute("aria-label", t(el.dataset.i18nAria));
+    });
+    updateSettingsUI();
+    if (isGameStarted) {
+        updateTurnIndicators();
+        renderTimerPanel();
+        if (isGameOver && lastGameOverSummary) {
+            renderGameOverUI(false);
+        } else {
+            resetScoreGauge();
+        }
+    } else {
+        resetScoreGauge();
+    }
+    if (activeToastRenderer && toastContainer.dataset.visible === "true") {
+        toastMessage.textContent = activeToastRenderer();
+    }
+}
 
 function applyTheme(theme) {
-    const isDark = theme === "dark";
+    const normalizedTheme = theme === "light" ? "light" : "dark";
+    const isDark = normalizedTheme === "dark";
     document.body.classList.toggle("dark", isDark);
     themeToggle.setAttribute("aria-pressed", String(isDark));
-    themeIcon.textContent = isDark ? "☀" : "☾";
+    themeToggle.querySelectorAll(".theme-option").forEach(optionEl => {
+        optionEl.dataset.active = String(optionEl.dataset.theme === normalizedTheme);
+    });
 }
 
 function isTwoPlayerMode() {
@@ -184,14 +314,16 @@ function computeTimeConsumption(player, elapsedMs) {
 }
 
 function formatRemainingTime(ms) {
-    if (ms <= 0) return "0.0s";
-    return `${(Math.ceil(ms / 100) / 10).toFixed(1)}s`;
+    const unit = t("secUnit");
+    if (ms <= 0) return `0.0${unit}`;
+    return `${(Math.ceil(ms / 100) / 10).toFixed(1)}${unit}`;
 }
 
 function formatOvertime(ms) {
-    if (ms <= 0) return "0.0s";
-    if (ms < 100) return "<0.1s";
-    return `${(ms / 1000).toFixed(1)}s`;
+    const unit = t("secUnit");
+    if (ms <= 0) return `0.0${unit}`;
+    if (ms < 100) return `<0.1${unit}`;
+    return `${(ms / 1000).toFixed(1)}${unit}`;
 }
 
 function stopTurnTimer() {
@@ -255,7 +387,7 @@ function renderTimerPanel() {
             totalRow: timerTotalRowBlack,
             moveVal: timerMoveBlack,
             totalVal: timerTotalBlack,
-            colorName: "Black"
+            colorName: t("black")
         },
         {
             color: WHITE,
@@ -267,7 +399,7 @@ function renderTimerPanel() {
             totalRow: timerTotalRowWhite,
             moveVal: timerMoveWhite,
             totalVal: timerTotalWhite,
-            colorName: "White"
+            colorName: t("white")
         }
     ];
 
@@ -279,10 +411,16 @@ function renderTimerPanel() {
             side.label.textContent = side.colorName;
             side.aiNote.hidden = true;
         } else {
-            side.label.textContent = `${side.colorName} (${isAiSide ? "AI" : "You"})`;
+            side.label.textContent = t("timerPlayerLabel", {
+                color: side.colorName,
+                role: isAiSide ? t("ai") : t("you")
+            });
             side.aiNote.hidden = !isAiSide;
             if (isAiSide) {
-                side.aiNote.textContent = `${(AI_MOVE_TIME_MS[aiDifficulty] * .0009).toFixed(1)}~${(AI_MOVE_TIME_MS[aiDifficulty] * .0011).toFixed(1)}s /Move`;
+                side.aiNote.textContent = t("timerAiNote", {
+                    min: (AI_MOVE_TIME_MS[aiDifficulty] * 0.0009).toFixed(1),
+                    max: (AI_MOVE_TIME_MS[aiDifficulty] * 0.0011).toFixed(1)
+                });
             }
         }
 
@@ -308,7 +446,7 @@ function renderTimerPanel() {
         const hasOvertime = !isForcePassMode() && state.totalOvertime > 0;
         if (outOfTime) {
             side.overtime.hidden = false;
-            side.overtime.textContent = "Out of time";
+            side.overtime.textContent = t("outOfTime");
         } else if (hasOvertime) {
             side.overtime.hidden = false;
             side.overtime.textContent = `+${formatOvertime(state.totalOvertime)}`;
@@ -333,18 +471,21 @@ function renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack) {
         return;
     }
 
-    const blackName = isTwoPlayerMode() ? "Black" : `Black(${playerColor === BLACK ? "You" : "AI"})`;
-    const whiteName = isTwoPlayerMode() ? "White" : `White(${playerColor === WHITE ? "You" : "AI"})`;
-
     const formatPenaltyPts = (pts) => (pts === 0 ? "0" : pts.toFixed(1).replace(/\.0$/, ""));
 
     const blackItem = document.createElement("span");
     blackItem.className = `penalty-summary-item${overtimeMs[BLACK] > 0 ? " has-penalty" : ""}`;
-    blackItem.textContent = `-${formatOvertime(overtimeMs[BLACK])} → -${formatPenaltyPts(blackPenaltyToWhite)}pts`;
+    blackItem.textContent = t("penaltyItem", {
+        time: formatOvertime(overtimeMs[BLACK]),
+        pts: formatPenaltyPts(blackPenaltyToWhite)
+    });
 
     const whiteItem = document.createElement("span");
     whiteItem.className = `penalty-summary-item${overtimeMs[WHITE] > 0 ? " has-penalty" : ""}`;
-    whiteItem.textContent = `-${formatOvertime(overtimeMs[WHITE])} → -${formatPenaltyPts(whitePenaltyToBlack)}pts`;
+    whiteItem.textContent = t("penaltyItem", {
+        time: formatOvertime(overtimeMs[WHITE]),
+        pts: formatPenaltyPts(whitePenaltyToBlack)
+    });
 
     penaltySummaryEl.innerHTML = "";
     penaltySummaryEl.appendChild(blackItem);
@@ -357,11 +498,9 @@ function updateSettingsUI() {
     const isForcePass = timeoutRuleSelect.value === "pass";
     playerOrderControl.hidden = isTwoPlayer;
     aiDifficultyControl.hidden = isTwoPlayer;
-    playerColorLabel.textContent = isTwoPlayer ? "First player colour" : "Player colour";
+    playerColorLabel.textContent = isTwoPlayer ? t("mpColor") : t("spColor");
     timeLimitInputs.hidden = timeLimitEnabledSelect.value !== "on";
-    timeLimitRuleHint.textContent = isForcePass
-        ? "If both are active, Limit sec/move is spent first. Timeout forces a skip with massive damage. When Limit sec/move setting is set to 0s, players run out of time never get another turn."
-        : "If both are active, Limit sec/move is spent first. Exceeding the limits damages you.";
+    timeLimitRuleHint.textContent = isForcePass ? t("limitDescS") : t("limitDescP");
     aiTimeHint.hidden = isTwoPlayer;
 }
 
@@ -394,7 +533,12 @@ document.querySelectorAll(".choice-group").forEach(group => {
     syncButtons();
 });
 
-updateSettingsUI();
+applyLanguage(currentLang);
+langToggle.addEventListener("click", () => {
+    const nextLang = currentLang === "ja" ? "en" : "ja";
+    applyLanguage(nextLang);
+    window.localStorage.setItem("othello-lang", nextLang);
+});
 
 applyTheme(currentTheme);
 themeToggle.addEventListener("click", () => {
@@ -406,13 +550,14 @@ themeToggle.addEventListener("click", () => {
 /**
  * トースト通知を表示（alertの代わり）
  */
-let toastTimeout;
-function showToast(msg, duration = 2600) {
-    toastMessage.textContent = msg;
+function showToast(msgOrFn, duration = 2600) {
+    activeToastRenderer = typeof msgOrFn === "function" ? msgOrFn : null;
+    toastMessage.textContent = activeToastRenderer ? activeToastRenderer() : msgOrFn;
     toastContainer.dataset.visible = "true";
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
         delete toastContainer.dataset.visible;
+        activeToastRenderer = null;
     }, duration);
 }
 
@@ -429,7 +574,7 @@ function initGame() {
         : 0;
 
     if (nextTimeLimitEnabled && nextMoveTimeLimitMs === 0 && nextTotalTimeLimitMs === 0) {
-        showToast(`You must set Limit sec/move or Total limit when "Use time limit" is enabled`);
+        showToast(() => t("toastTimeLimitRequired"));
         moveTimeLimitInput.focus();
         return false;
     }
@@ -461,6 +606,7 @@ function initGame() {
     history = [];
     lastMove = null;
     isGameOver = false;
+    lastGameOverSummary = null;
     moveScores = Array.from({ length: 8 }, () => Array(8).fill(null));
     moveOwners = Array.from({ length: 8 }, () => Array(8).fill(null));
     clearTimeout(aiMoveTimeout);
@@ -748,39 +894,27 @@ function updateGameState(flippedCoords = []) {
             const finalBlackScore = blackScore + whitePenaltyToBlack;
             const finalWhiteScore = whiteScore + blackPenaltyToWhite;
             const [displayBlackScore, displayWhiteScore] = getDisplayScores(finalBlackScore, finalWhiteScore);
+            lastGameOverSummary = {
+                finalBlackScore,
+                finalWhiteScore,
+                blackPenaltyToWhite,
+                whitePenaltyToBlack,
+                displayBlackScore,
+                displayWhiteScore
+            };
             scoreBlackEl.textContent = displayBlackScore.toFixed(0);
             scoreWhiteEl.textContent = displayWhiteScore.toFixed(0);
 
             updateScreenMode();
             renderTimerPanel();
-            renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack);
-            updateScoreGauge(displayBlackScore, displayWhiteScore, true);
+            renderGameOverUI(true);
             currentEvaluations = [];
             renderBoard(flippedCoords);
             updateTurnIndicators();
-            let resultText;
-            if (isTwoPlayerMode()) {
-                const scoreDifference = finalBlackScore - finalWhiteScore;
-                resultText = scoreDifference > 1e-9
-                    ? "Black won this battle!"
-                    : scoreDifference < -1e-9
-                        ? "White won this battle!"
-                        : "Draw";
-            } else {
-                const playerScore = playerColor === BLACK ? finalBlackScore : finalWhiteScore;
-                const aiScore = playerColor === BLACK ? finalWhiteScore : finalBlackScore;
-                const scoreDifference = playerScore - aiScore;
-                resultText = scoreDifference > 1e-9
-                    ? "Victory!"
-                    : scoreDifference < -1e-9
-                        ? "You lose"
-                        : "Draw";
-            }
-            resultBanner.textContent = resultText;
-            showToast(resultText, 4000);
+            showToast(() => getResultText(finalBlackScore, finalWhiteScore), 4000);
             return;
         } else {
-            const passPlayerName = currentPlayer === BLACK ? "Black" : "White";
+            const skippedPlayer = currentPlayer;
             const rawValidMoves = isOutOfTimeForPlacement(currentPlayer)
                 ? getValidMoves(board, currentPlayer)
                 : [];
@@ -791,10 +925,10 @@ function updateGameState(flippedCoords = []) {
                 else whiteScore += timeoutScore;
                 timeoutPassFloorPlayer = -currentPlayer;
             }
-            const passReason = skippedByTimeout
-                ? "Out of time"
-                : "No spaces available";
-            showToast(`${passPlayerName} was skipped: ${passReason}`);
+            showToast(() => t("toastSkipped", {
+                player: skippedPlayer === BLACK ? t("black") : t("white"),
+                reason: skippedByTimeout ? t("outOfTime") : t("reasonNoMoves")
+            }));
             currentPlayer = -currentPlayer;
             updateGameState(flippedCoords);
             return;
@@ -822,15 +956,57 @@ function getDisplayScores(black, white) {
     return [black, white];
 }
 
+function getResultText(finalBlackScore, finalWhiteScore) {
+    if (isTwoPlayerMode()) {
+        const scoreDifference = finalBlackScore - finalWhiteScore;
+        return scoreDifference > 1e-9
+            ? t("blackWon")
+            : scoreDifference < -1e-9
+                ? t("whiteWon")
+                : t("draw");
+    }
+    const playerScore = playerColor === BLACK ? finalBlackScore : finalWhiteScore;
+    const aiScore = playerColor === BLACK ? finalWhiteScore : finalBlackScore;
+    const scoreDifference = playerScore - aiScore;
+    return scoreDifference > 1e-9
+        ? t("victory")
+        : scoreDifference < -1e-9
+            ? t("defeat")
+            : t("draw");
+}
+
+function renderGameOverUI(animate = false) {
+    if (!lastGameOverSummary) return;
+    const {
+        finalBlackScore,
+        finalWhiteScore,
+        blackPenaltyToWhite,
+        whitePenaltyToBlack,
+        displayBlackScore,
+        displayWhiteScore
+    } = lastGameOverSummary;
+    renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack);
+    updateScoreGauge(displayBlackScore, displayWhiteScore, animate);
+    resultBanner.textContent = getResultText(finalBlackScore, finalWhiteScore);
+}
+
 function resetScoreGauge() {
     cancelAnimationFrame(gaugeAnimFrame);
     scoreGaugeEl.dataset.leader = "draw";
     scoreGaugeBlackEl.style.width = "50%";
     scoreGaugeWhiteEl.style.width = "50%";
-    gaugePercentBlackEl.textContent = "Black 50.0%";
-    gaugePercentWhiteEl.textContent = "50.0% White";
-    gaugeDiffEl.textContent = "Draw!";
-    scoreGaugeBarEl.setAttribute("aria-label", "Score proportion -> Black 50.0%、White 50.0%");
+    gaugePercentBlackEl.textContent = t("gaugePercentBlack", { color: t("black"), percent: "50.0" });
+    gaugePercentWhiteEl.textContent = t("gaugePercentWhite", { color: t("white"), percent: "50.0" });
+    gaugeDiffEl.textContent = t("gaugeDraw");
+    scoreGaugeBarEl.setAttribute(
+        "aria-label",
+        t("scoreGaugeAria", {
+            black: t("black"),
+            blackPercent: "50.0",
+            white: t("white"),
+            whitePercent: "50.0"
+        })
+    );
 }
 
 function updateScoreGauge(displayBlack, displayWhite, animate = false) {
@@ -854,22 +1030,34 @@ function updateScoreGauge(displayBlack, displayWhite, animate = false) {
             : absDiff.toFixed(1);
 
     let leader = "draw";
-    let diffText = "Draw!";
+    let diffText = t("gaugeDraw");
     if (diff > 1e-9) {
         leader = "black";
-        diffText = `Black +${diffFormatted}`;
+        diffText = t("gaugeDiff", { color: t("black"), diff: diffFormatted });
     } else if (diff < -1e-9) {
         leader = "white";
-        diffText = `White +${diffFormatted}`;
+        diffText = t("gaugeDiff", { color: t("white"), diff: diffFormatted });
     }
 
     scoreGaugeEl.dataset.leader = leader;
-    gaugePercentBlackEl.textContent = `Black ${blackPercent.toFixed(1)}%`;
-    gaugePercentWhiteEl.textContent = `${whitePercent.toFixed(1)}% White`;
+    gaugePercentBlackEl.textContent = t("gaugePercentBlack", {
+        color: t("black"),
+        percent: blackPercent.toFixed(1)
+    });
+    gaugePercentWhiteEl.textContent = t("gaugePercentWhite", {
+        color: t("white"),
+        percent: whitePercent.toFixed(1)
+    });
     gaugeDiffEl.textContent = diffText;
     scoreGaugeBarEl.setAttribute(
         "aria-label",
-        `Score proportion -> Black ${blackPercent.toFixed(1)}%、White ${whitePercent.toFixed(1)}%、${diffText}`
+        t("scoreGaugeAriaDiff", {
+            black: t("black"),
+            blackPercent: blackPercent.toFixed(1),
+            white: t("white"),
+            whitePercent: whitePercent.toFixed(1),
+            diff: diffText
+        })
     );
 
     const applyWidths = () => {
@@ -894,28 +1082,23 @@ function updateScoreGauge(displayBlack, displayWhite, animate = false) {
 function updateTurnIndicators() {
     btnUndo.disabled = history.length === 0;
     if (isTwoPlayerMode()) {
-        labelBlack.textContent = "Black";
-        labelWhite.textContent = "White";
+        labelBlack.textContent = t("black");
+        labelWhite.textContent = t("white");
     } else {
-        labelBlack.textContent = `${playerColor === BLACK ? "You" : "AI"}`;
-        labelWhite.textContent = `${playerColor === WHITE ? "You" : "AI"}`;
+        labelBlack.textContent = playerColor === BLACK ? t("you") : t("ai");
+        labelWhite.textContent = playerColor === WHITE ? t("you") : t("ai");
     }
 
     if (isGameOver) {
         return;
     }
 
-    if (currentPlayer === BLACK) {
-        statusBanner.textContent = isTwoPlayerMode()
-            ? "Black's turn"
-            : `Black(${currentPlayer === playerColor ? "Player" : "AI"})'s turn`;
-        statusBanner.dataset.state = "black";
-    } else {
-        statusBanner.textContent = isTwoPlayerMode()
-            ? "White's turn"
-            : `White(${currentPlayer === playerColor ? "Player" : "AI"})'s turn`;
-        statusBanner.dataset.state = "white";
-    }
+    const colorName = currentPlayer === BLACK ? t("black") : t("white");
+    const roleName = currentPlayer === playerColor ? t("player") : t("ai");
+    statusBanner.textContent = isTwoPlayerMode()
+        ? t("turn2p", { color: colorName })
+        : t("turn1p", { color: colorName, role: roleName });
+    statusBanner.dataset.state = currentPlayer === BLACK ? "black" : "white";
 }
 
 /**
@@ -1019,8 +1202,10 @@ function executeTimeoutPass() {
     else whiteScore += timeoutScore;
     totalRemainingMs[mover] = 0;
     timeoutPassFloorPlayer = -mover;
-    const passPlayerName = mover === BLACK ? "Black" : "White";
-    showToast(`${passPlayerName} was skipped: Time out`);
+    showToast(() => t("toastSkipped", {
+        player: mover === BLACK ? t("black") : t("white"),
+        reason: t("reasonTimeout")
+    }));
     currentPlayer = -mover;
     updateGameState();
 }
@@ -1088,7 +1273,7 @@ function performAiMove() {
 
 btnNewGame.addEventListener("click", () => {
     if (initGame()) {
-        showToast("Start new battle");
+        showToast(() => t("toastStart"));
     }
 });
 
@@ -1127,6 +1312,7 @@ btnUndo.addEventListener("click", () => {
         ? prev.moveOwners.map(row => [...row])
         : Array.from({ length: 8 }, () => Array(8).fill(null));
     isGameOver = false;
+    lastGameOverSummary = null;
     clearTimeout(aiMoveTimeout);
     penaltySummaryEl.hidden = true;
     penaltySummaryEl.innerHTML = "";
@@ -1139,7 +1325,7 @@ btnUndo.addEventListener("click", () => {
 // リセット
 btnReset.addEventListener("click", () => {
     if (initGame()) {
-        showToast("The battle has been reset");
+        showToast(() => t("toastReset"));
     }
 });
 

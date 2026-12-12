@@ -156,7 +156,7 @@ button:disabled {
 .theme-option[data-active="true"] {
     opacity: 1;
     font-weight: 800;
-    color: #0f766e;
+    color: #08f;
 }
 
 .lang-sep,
@@ -166,7 +166,6 @@ button:disabled {
 
 .theme-toggle:focus-visible,
 .game-action:focus-visible,
-.game-action-primary:focus-visible,
 .diff-btn:focus-visible,
 .setting-input:focus-visible {
     outline: 3px solid #38bdf8;
@@ -764,12 +763,12 @@ button:disabled {
 }
 
 /* アクションボタン */
-.game-action,
-.game-action-primary {
-    border: 2px solid #94a3b8;
+.game-action {
+    border: 2px solid #08f;
     border-radius: 5px;
     background-color: transparent;
-    color: #334155;
+    color: #08f;
+    background-color: #08f2;
     font-size: 0.95rem;
     font-weight: 700;
     padding: 13px;
@@ -778,25 +777,9 @@ button:disabled {
     transition: all 0.3s ease;
 }
 
-.game-action:hover,
-.game-action-primary:hover {
+.game-action:hover {
     transform: translateY(-2px);
-    background-color: rgba(148, 163, 184, 0.12);
-}
-
-.game-action:active,
-.game-action-primary:active {
-    transform: scale(0.98);
-}
-
-.game-action-primary {
-    border-color: #0f766e;
-    background-color: rgba(13, 148, 136, 0.1);
-    color: #0f766e;
-}
-
-.game-action-primary:hover {
-    background-color: rgba(13, 148, 136, 0.2);
+    background-color: #08f4;
 }
 
 /* 対戦設定パネル */
@@ -856,25 +839,24 @@ button:disabled {
     flex: 1 1 0;
     min-width: 0;
     padding: 0.7rem 0.5rem;
-    border: 2px solid #94a3b8;
+    border: 2px solid #000;
     border-radius: 8px;
     background: transparent;
-    color: #475569;
+    color: #000;
     font-size: 0.9rem;
     font-weight: 600;
     text-align: center;
-    transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+    transition: all 0.25s ease;
 }
 
 .diff-btn:hover {
     transform: translateY(-1px);
-    border-color: #94a3b8;
+    background-color: #0004;
 }
 
 .diff-btn[aria-pressed="true"] {
-    border-color: #087f8c;
-    background-color: rgba(8, 127, 140, 0.1);
-    color: #075985;
+    border-color: #08f;
+    background-color: #08f2;
     font-weight: 700;
 }
 
@@ -1077,47 +1059,36 @@ body.dark .theme-toggle:hover {
 
 body.dark .lang-option[data-active="true"],
 body.dark .theme-option[data-active="true"] {
-    color: #6ee7b7;
-}
-
-body.dark .game-action {
-    border-color: #64748b;
-    background-color: transparent;
-    color: inherit;
-}
-
-body.dark .game-action:hover {
-    background-color: rgba(148, 163, 184, 0.12);
+    color: #0f4;
 }
 
 body.dark .score-disc-black {
     border-color: #475569;
 }
 
-body.dark .game-action-primary {
-    border-color: #10b981;
-    background-color: rgba(16, 185, 129, 0.12);
-    color: #6ee7b7;
+body.dark .game-action {
+    border-color: #0f4;
+    background-color: #0f42;
+    color: #0f4;
 }
 
-body.dark .game-action-primary:hover {
-    background-color: rgba(16, 185, 129, 0.24);
+body.dark .game-action:hover {
+    background-color: #0f44;
 }
 
 body.dark .diff-btn {
-    border-color: #475569;
+    border-color: #fff;
     background: transparent;
-    color: #cbd5e1;
+    color: #fff;
 }
 
 body.dark .diff-btn:hover {
-    border-color: #94a3b8;
+    background-color: #fff4;
 }
 
 body.dark .diff-btn[aria-pressed="true"] {
-    border-color: #10b981;
-    background-color: rgba(16, 185, 129, 0.16);
-    color: #a7f3d0;
+    border-color: #0f4;
+    background-color: #0f42;
 }
 
 body.dark .score-gauge-percent.black {

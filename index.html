@@ -113,26 +113,32 @@
                             <span id="gauge-diff" class="score-gauge-diff"></span>
                             <span id="gauge-percent-white" class="score-gauge-percent white"></span>
                         </div>
-                        <div id="score-gauge-bar" class="score-gauge-bar" role="img">
-                            <div id="score-gauge-black" class="score-gauge-fill score-gauge-fill-black" style="width: 50%"></div>
-                            <div id="score-gauge-white" class="score-gauge-fill score-gauge-fill-white" style="width: 50%"></div>
-                            <div class="score-gauge-midline" aria-hidden="true"></div>
-                            <div class="score-gauge-overlay">
-                                <div class="score-gauge-side black">
-                                    <div class="score-disc-black"></div>
-                                    <div class="score-gauge-info">
-                                        <div id="label-black" class="score-gauge-label" data-i18n="black">Black</div>
-                                        <div id="score-black" class="score-gauge-value" data-i18n-aria="scoreBlackAria">0</div>
+                        <div class="score-gauge-bar-wrap">
+                            <div id="score-gauge-bar" class="score-gauge-bar" role="img">
+                                <div id="score-gauge-black" class="score-gauge-fill score-gauge-fill-black" style="width: 50%"></div>
+                                <div id="score-gauge-white" class="score-gauge-fill score-gauge-fill-white" style="width: 50%"></div>
+                                <div class="score-gauge-midline" aria-hidden="true"></div>
+                                <div class="score-gauge-overlay">
+                                    <div class="score-gauge-side black">
+                                        <div class="score-disc-black"></div>
+                                        <div class="score-gauge-info">
+                                            <div id="label-black" class="score-gauge-label" data-i18n="black">Black</div>
+                                            <div id="score-black" class="score-gauge-value" data-i18n-aria="scoreBlackAria">0</div>
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="score-gauge-side white">
-                                    <div class="score-gauge-info">
-                                        <div id="label-white" class="score-gauge-label" data-i18n="white">White</div>
-                                        <div id="score-white" class="score-gauge-value" data-i18n-aria="scoreWhiteAria">0</div>
+                                    <div class="score-gauge-side white">
+                                        <div class="score-gauge-info">
+                                            <div id="label-white" class="score-gauge-label" data-i18n="white">White</div>
+                                            <div id="score-white" class="score-gauge-value" data-i18n-aria="scoreWhiteAria">0</div>
+                                        </div>
+                                        <div class="score-disc-white"></div>
                                     </div>
-                                    <div class="score-disc-white"></div>
                                 </div>
                             </div>
+                            <button id="btn-skip-result" class="score-gauge-skip" type="button" hidden>
+                                <i class="ri-skip-forward-fill" aria-hidden="true"></i>
+                                <span data-i18n="skipResult">Skip</span>
+                            </button>
                         </div>
                     </div>
                     <div id="penalty-summary" class="penalty-summary" hidden></div>
@@ -193,15 +199,23 @@
 
                     <div id="ai-difficulty-control" class="setting-control">
                         <span id="ai-difficulty-label" class="setting-label" data-i18n="difficulty">Difficulty</span>
-                        <div class="choice-group" role="group" aria-labelledby="ai-difficulty-label" data-select="ai-difficulty">
-                            <button class="diff-btn" type="button" data-value="easy" aria-pressed="false" data-i18n="diffEasy">Easy</button>
-                            <button class="diff-btn" type="button" data-value="normal" aria-pressed="true" data-i18n="diffNormal">Normal</button>
-                            <button class="diff-btn" type="button" data-value="hard" aria-pressed="false" data-i18n="diffHard">Hard</button>
+                        <div class="choice-group choice-group-difficulty" role="group" aria-labelledby="ai-difficulty-label" data-select="ai-difficulty">
+                            <button class="diff-btn" type="button" data-value="1" aria-pressed="false" data-i18n="diff1">Very Easy</button>
+                            <button class="diff-btn" type="button" data-value="2" aria-pressed="false" data-i18n="diff2">Easy</button>
+                            <button class="diff-btn" type="button" data-value="3" aria-pressed="false" data-i18n="diff3">Casual</button>
+                            <button class="diff-btn" type="button" data-value="4" aria-pressed="true" data-i18n="diff4">Normal</button>
+                            <button class="diff-btn" type="button" data-value="5" aria-pressed="false" data-i18n="diff5">Hard</button>
+                            <button class="diff-btn" type="button" data-value="6" aria-pressed="false" data-i18n="diff6">Expert</button>
+                            <button class="diff-btn" type="button" data-value="7" aria-pressed="false" data-i18n="diff7">Master</button>
                         </div>
                         <select id="ai-difficulty" class="hidden" aria-hidden="true" tabindex="-1">
-                            <option value="easy" data-i18n="diffEasy">Easy</option>
-                            <option value="normal" selected data-i18n="diffNormal">Normal</option>
-                            <option value="hard" data-i18n="diffHard">Hard</option>
+                            <option value="1" data-i18n="diff1">Very Easy</option>
+                            <option value="2" data-i18n="diff2">Easy</option>
+                            <option value="3" data-i18n="diff3">Casual</option>
+                            <option value="4" selected data-i18n="diff4">Normal</option>
+                            <option value="5" data-i18n="diff5">Hard</option>
+                            <option value="6" data-i18n="diff6">Expert</option>
+                            <option value="7" data-i18n="diff7">Master</option>
                         </select>
                     </div>
 
@@ -250,7 +264,7 @@
 
                         <p class="setting-hint">
                             <span id="time-limit-rule-hint"></span>
-                            <span id="ai-time-hint" data-i18n="aiTimeHint"></span>
+                            <span id="ai-time-hint"></span>
                         </p>
                     </div>
                 </div>

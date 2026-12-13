@@ -167,7 +167,8 @@ button:disabled {
 .theme-toggle:focus-visible,
 .game-action:focus-visible,
 .diff-btn:focus-visible,
-.setting-input:focus-visible {
+.setting-input:focus-visible,
+.score-gauge-skip:focus-visible {
     outline: 3px solid #38bdf8;
     outline-offset: 3px;
 }
@@ -361,7 +362,13 @@ button:disabled {
     align-items: center;
     justify-content: center;
     cursor: default;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.2s ease, box-shadow 0.12s ease;
+}
+
+.cell.counting-active {
+    background: radial-gradient(circle at center, #34d399 0%, #059669 100%);
+    box-shadow: inset 0 0 0 2.5px #facc15, 0 0 10px rgba(250, 204, 21, 0.55);
+    z-index: 4;
 }
 
 .star-tl::after { top: -5px; left: -5px; }
@@ -415,6 +422,10 @@ button:disabled {
     color: #ffffff;
     font-weight: 900;
     -webkit-text-stroke: 1px #0008 !important;
+}
+
+.move-score-label.score-pop {
+    animation: scorePop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .disc.flipping {
@@ -541,6 +552,10 @@ button:disabled {
     letter-spacing: 0.01em;
 }
 
+.result-banner.result-reveal {
+    animation: resultReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .score-panel {
     background-color: #ffffff;
     border: 1px solid #cbd5e1;
@@ -616,6 +631,11 @@ button:disabled {
     color: #0369a1;
 }
 
+.score-gauge-bar-wrap {
+    position: relative;
+    width: 100%;
+}
+
 .score-gauge-bar {
     position: relative;
     display: flex;
@@ -633,6 +653,59 @@ button:disabled {
     min-width: 0;
     transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 1;
+}
+
+.score-gauge[data-counting="true"] .score-gauge-fill {
+    transition: width 0.1s linear;
+}
+
+.score-gauge[data-masked="true"] .score-gauge-fill {
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.score-gauge[data-masked="true"] .score-gauge-value,
+.score-gauge[data-masked="true"] .score-gauge-diff {
+    letter-spacing: 0.06em;
+}
+
+.score-gauge[data-masked="true"] .score-gauge-diff {
+    border-color: rgba(217, 119, 6, 0.55);
+    background-color: rgba(217, 119, 6, 0.14);
+    color: #b45309;
+}
+
+.score-gauge-skip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.35rem 0.78rem;
+    border-radius: 9999px;
+    border: 1.5px solid #08f;
+    background-color: rgba(15, 23, 42, 0.88);
+    color: #ffffff;
+    font-size: 0.78rem;
+    line-height: 1.1;
+    font-weight: 700;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+    transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.score-gauge-skip:hover {
+    background-color: rgba(2, 132, 199, 0.94);
+    transform: translate(-50%, -50%) scale(1.05);
+    box-shadow: 0 6px 16px rgba(2, 132, 199, 0.42);
+}
+
+.score-gauge-skip:active {
+    transform: translate(-50%, -50%) scale(0.97);
 }
 
 .score-gauge-fill-black {
@@ -754,6 +827,11 @@ button:disabled {
     .score-gauge-fill {
         transition: none;
     }
+
+    .move-score-label.score-pop,
+    .result-banner.result-reveal {
+        animation: none;
+    }
 }
 
 .result-actions {
@@ -833,6 +911,11 @@ button:disabled {
 .choice-group {
     display: flex;
     gap: 0.5rem;
+}
+
+.choice-group-difficulty {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
 }
 
 .diff-btn {
@@ -949,6 +1032,28 @@ button:disabled {
 
 @keyframes pulse {
     50% { opacity: 0.5; }
+}
+
+@keyframes scorePop {
+    0% {
+        opacity: 0;
+        transform: scale(4);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes resultReveal {
+    0% {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 /* レスポンシブ */
@@ -1117,6 +1222,12 @@ body.dark .score-gauge[data-leader="white"] .score-gauge-diff {
     color: #7dd3fc;
 }
 
+body.dark .score-gauge[data-masked="true"] .score-gauge-diff {
+    border-color: rgba(250, 204, 21, 0.55);
+    background-color: rgba(250, 204, 21, 0.16);
+    color: #fde047;
+}
+
 body.dark .score-gauge-bar {
     background-color: #0f172a;
     border-color: #475569;
@@ -1134,6 +1245,19 @@ body.dark .score-gauge-fill-white {
 body.dark .score-gauge-midline {
     background-color: #facc15;
     box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+}
+
+body.dark .score-gauge-skip {
+    border-color: #0f4;
+    background-color: rgba(15, 23, 42, 0.92);
+    color: #0f4;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+body.dark .score-gauge-skip:hover {
+    background-color: rgba(6, 78, 59, 0.95);
+    color: #ecfdf5;
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.38);
 }
 
 body.dark .btn-reset {

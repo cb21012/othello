@@ -52,6 +52,7 @@ const texts = {
     reset: ["Reset", "リセット"],
     retry: ["Retry", "もう一度"],
     home: ["Home", "ホーム"],
+    skipResult: ["Skip", "スキップ"],
     blackWon: ["Black won this battle!", "黒が勝利した"],
     whiteWon: ["White won this battle!", "白が勝利した"],
     victory: ["Victory!", "勝利"],
@@ -80,9 +81,13 @@ const texts = {
     orderFirst: ["First", "先手"],
     orderSecond: ["Second", "後手"],
     difficulty: ["Difficulty", "難易度"],
-    diffEasy: ["Easy", "簡単"],
-    diffNormal: ["Normal", "普通"],
-    diffHard: ["Hard", "難しい"],
+    diff1: ["Peaceful", "平和"],
+    diff2: ["Training", "練習"],
+    diff3: ["Very easy", "超簡単"],
+    diff4: ["Easy", "簡単"],
+    diff5: ["Normal", "普通"],
+    diff6: ["Hard", "難しい"],
+    diff7: ["Lunatic", "やばい"],
     useTimeLimit: ["Use time limit", "制限時間の有効"],
     boolFalse: ["False", "無効"],
     boolTrue: ["True", "有効"],
@@ -92,8 +97,8 @@ const texts = {
     rulePenalty: ["Penalty", "罰"],
     ruleSkip: ["Skip", "パス"],
     aiTimeHint: [
-        "In single-player mode, AI uses 2-6s (depends on difficulty) ±10% per move.",
-        "1人プレイでは、AIは難易度に応じて1手あたり2〜6秒（±10%）を消費する。"
+        "In single-player mode, AI uses {min}-{max}s (depends on difficulty) ±10% per move.",
+        "1人プレイでは、AIは難易度に応じて1手あたり{min}〜{max}秒（±10%）を消費する。"
     ],
     battle: ["BATTLE", "対局開始"],
     toastTimeLimitRequired: [
@@ -108,9 +113,21 @@ const texts = {
 };
 
 const SCORE_SEARCH_DEPTH = 3;
-const AI_SEARCH_DEPTH = { easy: 1, normal: 3, hard: 5 };
-const AI_MOVE_TIME_MS = { easy: 6e3, normal: 4e3, hard: 2e3 };
+const difficulty = {
+    1: { moveTime: 7000, rand: 0.5, bestcnt: 0.4, rtRates: { 1: 0.1 }, bpRates: {} },
+    2: { moveTime: 6000, rand: 0.35, bestcnt: 0.35, rtRates: { 1: 0.2 }, bpRates: { 1: 0.1 } },
+    3: { moveTime: 5000, rand: 0.2, bestcnt: 0, rtRates: { 1: 0.5 }, bpRates: { 1: 0.3 } },
+    4: { moveTime: 4000, rand: 0.15, bestcnt: 0, rtRates: { 3: 0.35 }, bpRates: { 1: 0.3, 3: 0.2 } },
+    5: { moveTime: 3000, rand: 0.1, bestcnt: 0, rtRates: { 3: 0.4 }, bpRates: { 3: 0.5 } },
+    6: { moveTime: 2000, rand: 0, bestcnt: 0, rtRates: { 5: 0.3 }, bpRates: { 5: 0.7 } },
+    7: { moveTime: 1000, rand: 0, bestcnt: 0, rtRates: {}, bpRates: { 5: 1 } }
+};
 const OVERTIME_PENALTY_PER_MS = 0.04;
+const STONE_COUNT_START_DELAY = 700;
+const STONE_COUNT_INTERVAL_MS = 100;
+const RESULT_COUNT_START_DELAY = 1300;
+const RESULT_COUNT_INTERVAL_MS = 125;
+const RESULT_COUNT_JUDGE_DELAY = 700;
 
 // ゲーム状態管理
 let board = [];
@@ -138,6 +155,16 @@ let isGameOver = false;
 let currentEvaluations = [];
 let aiMoveTimeout = null;
 let gaugeAnimFrame = null;
+let resultCountTimer = null;
+let isResultCounting = false;
+let resultCountPhase = null;
+let isScoreGaugeMasked = false;
+let countedBlackStones = 0;
+let countedWhiteStones = 0;
+let countedBlackScore = 0;
+let countedWhiteScore = 0;
+let revealedScoreKeys = null;
+let activeCountCellEl = null;
 let lastGameOverSummary = null;
 let toastTimeout = null;
 let activeToastRenderer = null;
@@ -179,6 +206,7 @@ const btnReset = $("btn-reset");
 const btnNewGame = $("btn-new-game");
 const btnRetry = $("btn-retry");
 const btnHome = $("btn-home");
+const btnSkipResult = $("btn-skip-result");
 const boardSection = $("board-section");
 const settingsPanel = $("settings-panel");
 const gameControls = $("game-controls");
@@ -234,7 +262,11 @@ function applyLanguage(lang) {
         updateTurnIndicators();
         renderTimerPanel();
         if (isGameOver && lastGameOverSummary) {
-            renderGameOverUI(false);
+            if (isResultCounting) {
+                renderCountingProgressUI();
+            } else {
+                renderGameOverUI(false);
+            }
         } else {
             resetScoreGauge();
         }
@@ -254,6 +286,10 @@ function applyTheme(theme) {
     themeToggle.querySelectorAll(".theme-option").forEach(optionEl => {
         optionEl.dataset.active = String(optionEl.dataset.theme === normalizedTheme);
     });
+}
+
+function getDifficultyConfig(diffKey = aiDifficulty) {
+    return difficulty[diffKey] || difficulty.normal;
 }
 
 function isTwoPlayerMode() {
@@ -417,9 +453,10 @@ function renderTimerPanel() {
             });
             side.aiNote.hidden = !isAiSide;
             if (isAiSide) {
+                const aiMoveTimeMs = getDifficultyConfig().moveTime;
                 side.aiNote.textContent = t("timerAiNote", {
-                    min: (AI_MOVE_TIME_MS[aiDifficulty] * 0.0009).toFixed(1),
-                    max: (AI_MOVE_TIME_MS[aiDifficulty] * 0.0011).toFixed(1)
+                    min: (aiMoveTimeMs * 0.0009).toFixed(1),
+                    max: (aiMoveTimeMs * 0.0011).toFixed(1)
                 });
             }
         }
@@ -501,6 +538,11 @@ function updateSettingsUI() {
     playerColorLabel.textContent = isTwoPlayer ? t("mpColor") : t("spColor");
     timeLimitInputs.hidden = timeLimitEnabledSelect.value !== "on";
     timeLimitRuleHint.textContent = isForcePass ? t("limitDescS") : t("limitDescP");
+    const moveTimes = Object.values(difficulty).map(cfg => cfg.moveTime / 1000);
+    aiTimeHint.textContent = t("aiTimeHint", {
+        min: Math.min(...moveTimes),
+        max: Math.max(...moveTimes)
+    });
     aiTimeHint.hidden = isTwoPlayer;
 }
 
@@ -580,6 +622,7 @@ function initGame() {
     }
 
     stopTurnTimer();
+    stopResultCounting();
     isGameStarted = true;
     board = Array.from({ length: 8 }, () => Array(8).fill(EMPTY));
     board[3][3] = WHITE;
@@ -612,6 +655,8 @@ function initGame() {
     clearTimeout(aiMoveTimeout);
     penaltySummaryEl.hidden = true;
     penaltySummaryEl.innerHTML = "";
+    resultBanner.hidden = false;
+    resultBanner.classList.remove("result-reveal");
     resultBanner.textContent = "";
     resetScoreGauge();
 
@@ -759,13 +804,13 @@ function evaluateBoard(b, targetPlayer) {
  * Alpha-Beta法によるゲーム木探索
  */
 function alphaBeta(b, depth, alpha, beta, maximizingPlayer, rootPlayer) {
-    const activePlayer = maximizingPlayer ? rootPlayer : -rootPlayer;
-    const moves = getValidMoves(b, activePlayer);
-
-    // 探索深さに達したか、ゲーム終了判定
+    // 探索深さに達したら静的評価を返す
     if (depth === 0) {
         return evaluateBoard(b, rootPlayer);
     }
+
+    const activePlayer = maximizingPlayer ? rootPlayer : -rootPlayer;
+    const moves = getValidMoves(b, activePlayer);
 
     if (moves.length === 0) {
         const oppMoves = getValidMoves(b, -activePlayer);
@@ -844,38 +889,78 @@ function calculateTimeoutPassPenaltyScore(b, mover, moves = getValidMoves(b, mov
     return worstScore < 0 ? worstScore : 0;
 }
 
-function chooseAiMove(moves) {
-    if (aiDifficulty === "easy") {
-        const ranked = moves.map(move => ({
-            move,
-            score: evaluateBoard(
-                simulateMove(board, move.r, move.c, currentPlayer, move.flips),
-                currentPlayer
-            )
-        }));
-        const bestScore = Math.max(...ranked.map(item => item.score));
-        const bestMoves = ranked.filter(item => item.score === bestScore);
-        return bestMoves[Math.floor(Math.random() * bestMoves.length)].move;
+function pickAiStrategy(config) {
+    const strategies = [];
+    if (config.rand > 0) {
+        strategies.push({ type: "rand", weight: config.rand });
+    }
+    if (config.bestcnt > 0) {
+        strategies.push({ type: "bc", weight: config.bestcnt });
+    }
+    for (const [depthKey, rate] of Object.entries(config.rtRates || {})) {
+        if (rate > 0) {
+            strategies.push({ type: "rt", depth: Number(depthKey), weight: rate });
+        }
+    }
+    for (const [depthKey, rate] of Object.entries(config.bpRates || {})) {
+        if (rate > 0) {
+            strategies.push({ type: "bp", depth: Number(depthKey), weight: rate });
+        }
     }
 
-    const depth = AI_SEARCH_DEPTH[aiDifficulty];
-    const ranked = moves.map(move => ({
-        move,
-        score: alphaBeta(
-            simulateMove(board, move.r, move.c, currentPlayer, move.flips),
-            depth - 1,
-            -Infinity,
-            Infinity,
-            false,
-            currentPlayer
-        )
-    })).sort((a, b) => b.score - a.score);
+    const totalWeight = strategies.reduce((sum, item) => sum + item.weight, 0);
+    if (totalWeight <= 0) {
+        return { type: "rand" };
+    }
 
-    if (aiDifficulty === "normal") {
+    let roll = Math.random() * totalWeight;
+    for (const strategy of strategies) {
+        roll -= strategy.weight;
+        if (roll < 0) {
+            return strategy;
+        }
+    }
+    return strategies[strategies.length - 1];
+}
+
+function evaluateMovesByDepth(moves, depth) {
+    return moves.map(move => {
+        const nextBoard = simulateMove(board, move.r, move.c, currentPlayer, move.flips);
+        const score = depth <= 1
+            ? evaluateBoard(nextBoard, currentPlayer)
+            : alphaBeta(nextBoard, depth - 1, -Infinity, Infinity, false, currentPlayer);
+        return { move, score, tie: Math.random() };
+    });
+}
+
+function chooseAiMove(moves) {
+    if (moves.length === 1) {
+        return moves[0];
+    }
+
+    const strategy = pickAiStrategy(getDifficultyConfig());
+
+    if (strategy.type === "rand") {
+        return moves[Math.floor(Math.random() * moves.length)];
+    }
+
+    if (strategy.type === "bc") {
+        const maxFlips = Math.max(...moves.map(move => move.flips.length));
+        const bestCountMoves = moves.filter(move => move.flips.length === maxFlips);
+        return bestCountMoves[Math.floor(Math.random() * bestCountMoves.length)];
+    }
+
+    const ranked = evaluateMovesByDepth(moves, strategy.depth)
+        .sort((a, b) => (b.score - a.score) || (a.tie - b.tie));
+
+    if (strategy.type === "rt") {
         const upperHalf = ranked.slice(0, Math.ceil(ranked.length / 2));
         return upperHalf[Math.floor(Math.random() * upperHalf.length)].move;
     }
-    return ranked[0].move;
+
+    const bestScore = ranked[0].score;
+    const bestMoves = ranked.filter(item => item.score === bestScore);
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)].move;
 }
 
 /**
@@ -902,16 +987,12 @@ function updateGameState(flippedCoords = []) {
                 displayBlackScore,
                 displayWhiteScore
             };
-            scoreBlackEl.textContent = displayBlackScore.toFixed(0);
-            scoreWhiteEl.textContent = displayWhiteScore.toFixed(0);
 
+            currentEvaluations = [];
             updateScreenMode();
             renderTimerPanel();
-            renderGameOverUI(true);
-            currentEvaluations = [];
-            renderBoard(flippedCoords);
             updateTurnIndicators();
-            showToast(() => getResultText(finalBlackScore, finalWhiteScore), 4000);
+            startResultCounting(flippedCoords);
             return;
         } else {
             const skippedPlayer = currentPlayer;
@@ -988,6 +1069,221 @@ function renderGameOverUI(animate = false) {
     renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack);
     updateScoreGauge(displayBlackScore, displayWhiteScore, animate);
     resultBanner.textContent = getResultText(finalBlackScore, finalWhiteScore);
+}
+
+function createMoveScoreLabel(r, c, animatePop = false) {
+    const scoreLabel = document.createElement("span");
+    const moveScore = moveScores[r][c];
+    scoreLabel.className = `move-score-label ${moveOwners[r][c] === BLACK ? "black" : "white"}${animatePop ? " score-pop" : ""}`;
+    scoreLabel.textContent = `${moveScore >= 0 ? "+" : ""}${moveScore.toFixed(0)}`;
+    return scoreLabel;
+}
+
+function clearActiveCountCellHighlight() {
+    if (activeCountCellEl) {
+        activeCountCellEl.classList.remove("counting-active");
+        activeCountCellEl = null;
+    }
+}
+
+function stopResultCounting() {
+    clearTimeout(resultCountTimer);
+    resultCountTimer = null;
+    isResultCounting = false;
+    resultCountPhase = null;
+    isScoreGaugeMasked = false;
+    countedBlackStones = 0;
+    countedWhiteStones = 0;
+    countedBlackScore = 0;
+    countedWhiteScore = 0;
+    revealedScoreKeys = null;
+    clearActiveCountCellHighlight();
+    btnSkipResult.hidden = true;
+    delete scoreGaugeEl.dataset.counting;
+    delete scoreGaugeEl.dataset.masked;
+}
+
+function renderMaskedScoreGauge() {
+    cancelAnimationFrame(gaugeAnimFrame);
+    scoreGaugeEl.dataset.leader = "draw";
+    scoreGaugeEl.dataset.masked = "true";
+    scoreGaugeBlackEl.style.width = "50%";
+    scoreGaugeWhiteEl.style.width = "50%";
+    scoreBlackEl.textContent = "???";
+    scoreWhiteEl.textContent = "???";
+    gaugePercentBlackEl.textContent = t("gaugePercentBlack", { color: t("black"), percent: "???" });
+    gaugePercentWhiteEl.textContent = t("gaugePercentWhite", { color: t("white"), percent: "???" });
+    gaugeDiffEl.textContent = "???";
+    scoreGaugeBarEl.setAttribute(
+        "aria-label",
+        t("scoreGaugeAria", {
+            black: t("black"),
+            blackPercent: "???",
+            white: t("white"),
+            whitePercent: "???"
+        })
+    );
+}
+
+function renderCountingProgressUI() {
+    if (isScoreGaugeMasked) {
+        renderMaskedScoreGauge();
+        return;
+    }
+    delete scoreGaugeEl.dataset.masked;
+    if (resultCountPhase === "stone") {
+        scoreBlackEl.textContent = String(countedBlackStones);
+        scoreWhiteEl.textContent = String(countedWhiteStones);
+        updateScoreGauge(countedBlackStones, countedWhiteStones, false);
+        return;
+    }
+    const [displayBlack, displayWhite] = getDisplayScores(countedBlackScore, countedWhiteScore);
+    scoreBlackEl.textContent = displayBlack.toFixed(0);
+    scoreWhiteEl.textContent = displayWhite.toFixed(0);
+    updateScoreGauge(displayBlack, displayWhite, false);
+}
+
+function revealCellMoveScore(r, c, animatePop = true) {
+    clearActiveCountCellHighlight();
+    const cell = boardEl.children[r * 8 + c];
+    if (!cell) return;
+    if (animatePop) {
+        cell.classList.add("counting-active");
+        activeCountCellEl = cell;
+    }
+    const disc = cell.querySelector(".disc");
+    if (disc && !disc.querySelector(".move-score-label")) {
+        disc.appendChild(createMoveScoreLabel(r, c, animatePop));
+    }
+}
+
+function revealAllRemainingMoveScores() {
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            if (board[r][c] !== EMPTY && moveScores[r][c] !== null && moveOwners[r][c] !== null) {
+                const cell = boardEl.children[r * 8 + c];
+                const disc = cell?.querySelector(".disc");
+                if (disc && !disc.querySelector(".move-score-label")) {
+                    disc.appendChild(createMoveScoreLabel(r, c, false));
+                }
+            }
+        }
+    }
+}
+
+function finishResultCounting() {
+    if (!isGameOver || !lastGameOverSummary) return;
+    stopResultCounting();
+    revealAllRemainingMoveScores();
+
+    const {
+        finalBlackScore,
+        finalWhiteScore,
+        displayBlackScore,
+        displayWhiteScore
+    } = lastGameOverSummary;
+    scoreBlackEl.textContent = displayBlackScore.toFixed(0);
+    scoreWhiteEl.textContent = displayWhiteScore.toFixed(0);
+    resultBanner.hidden = false;
+    resultBanner.classList.remove("result-reveal");
+    void resultBanner.offsetWidth;
+    resultBanner.classList.add("result-reveal");
+    renderGameOverUI(false);
+    showToast(() => getResultText(finalBlackScore, finalWhiteScore), 4000);
+}
+
+function startResultCounting(flippedCoords = []) {
+    stopResultCounting();
+    let totalBlackStones = 0;
+    let totalWhiteStones = 0;
+    const scoringCells = [];
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            if (board[r][c] === BLACK) totalBlackStones++;
+            else if (board[r][c] === WHITE) totalWhiteStones++;
+
+            if (board[r][c] !== EMPTY && moveScores[r][c] !== null && moveOwners[r][c] !== null) {
+                scoringCells.push({
+                    r,
+                    c,
+                    owner: moveOwners[r][c],
+                    score: moveScores[r][c]
+                });
+            }
+        }
+    }
+
+    isResultCounting = true;
+    resultCountPhase = "stone";
+    isScoreGaugeMasked = false;
+    countedBlackStones = 0;
+    countedWhiteStones = 0;
+    countedBlackScore = 0;
+    countedWhiteScore = 0;
+    revealedScoreKeys = new Set();
+    resultBanner.hidden = true;
+    resultBanner.classList.remove("result-reveal");
+    resultBanner.textContent = "";
+    penaltySummaryEl.hidden = true;
+    penaltySummaryEl.innerHTML = "";
+    scoreGaugeEl.dataset.counting = "true";
+    btnSkipResult.hidden = false;
+    renderCountingProgressUI();
+    renderBoard(flippedCoords);
+
+    let scoreStepIndex = 0;
+    const stepScoreCount = () => {
+        if (!isResultCounting || !isGameOver) return;
+        if (scoreStepIndex >= scoringCells.length) {
+            resultCountTimer = setTimeout(finishResultCounting, RESULT_COUNT_JUDGE_DELAY);
+            return;
+        }
+        resultCountPhase = "score";
+        const item = scoringCells[scoreStepIndex++];
+        if (item.owner === BLACK) countedBlackScore += item.score;
+        else countedWhiteScore += item.score;
+        const remainingScoreCells = scoringCells.length - scoreStepIndex;
+        if (remainingScoreCells <= scoringCells.length / 2) {
+            isScoreGaugeMasked = true;
+        }
+        revealedScoreKeys.add(`${item.r},${item.c}`);
+        revealCellMoveScore(item.r, item.c, true);
+        renderCountingProgressUI();
+
+        if (scoreStepIndex >= scoringCells.length) {
+            resultCountTimer = setTimeout(finishResultCounting, RESULT_COUNT_JUDGE_DELAY);
+        } else {
+            resultCountTimer = setTimeout(stepScoreCount, RESULT_COUNT_INTERVAL_MS);
+        }
+    };
+
+    const scheduleScoreCountStart = () => {
+        if (!isResultCounting || !isGameOver) return;
+        if (scoringCells.length === 0) {
+            resultCountTimer = setTimeout(finishResultCounting, RESULT_COUNT_JUDGE_DELAY);
+            return;
+        }
+        resultCountTimer = setTimeout(stepScoreCount, RESULT_COUNT_START_DELAY);
+    };
+
+    const stepStoneCount = () => {
+        if (!isResultCounting || !isGameOver) return;
+        if (countedBlackStones < totalBlackStones) countedBlackStones++;
+        if (countedWhiteStones < totalWhiteStones) countedWhiteStones++;
+        renderCountingProgressUI();
+
+        if (countedBlackStones >= totalBlackStones && countedWhiteStones >= totalWhiteStones) {
+            scheduleScoreCountStart();
+        } else {
+            resultCountTimer = setTimeout(stepStoneCount, STONE_COUNT_INTERVAL_MS);
+        }
+    };
+
+    if (totalBlackStones === 0 && totalWhiteStones === 0) {
+        scheduleScoreCountStart();
+    } else {
+        resultCountTimer = setTimeout(stepStoneCount, STONE_COUNT_START_DELAY);
+    }
 }
 
 function resetScoreGauge() {
@@ -1137,12 +1433,12 @@ function renderBoard(flippedCoords = []) {
                         });
                     });
                 }
-                if (isGameOver && moveScores[r][c] !== null) {
-                    const scoreLabel = document.createElement("span");
-                    const moveScore = moveScores[r][c];
-                    scoreLabel.className = `move-score-label ${moveOwners[r][c] === BLACK ? "black" : "white"}`;
-                    scoreLabel.textContent = `${moveScore >= 0 ? "+" : ""}${moveScore.toFixed(0)}`;
-                    disc.appendChild(scoreLabel);
+                const shouldShowMoveScore = isGameOver
+                    && moveScores[r][c] !== null
+                    && moveOwners[r][c] !== null
+                    && (!isResultCounting || (revealedScoreKeys && revealedScoreKeys.has(key)));
+                if (shouldShowMoveScore) {
+                    disc.appendChild(createMoveScoreLabel(r, c, false));
                 }
                 cell.appendChild(disc);
             } else if (!isGameOver && evalMap.has(key)) {
@@ -1260,7 +1556,7 @@ function performAiMove() {
         updateGameState();
         return;
     }
-    const aiElapsedMs = timeLimitEnabled ? AI_MOVE_TIME_MS[aiDifficulty] * (0.2*Math.random() + 0.9) : 0;
+    const aiElapsedMs = timeLimitEnabled ? getDifficultyConfig().moveTime * (0.2 * Math.random() + 0.9) : 0;
     if (isForcePassMode() && aiElapsedMs >= getTurnTimeBudgetMs(currentPlayer)) {
         executeTimeoutPass();
         return;
@@ -1284,14 +1580,21 @@ btnRetry.addEventListener("click", () => {
 btnHome.addEventListener("click", () => {
     clearTimeout(aiMoveTimeout);
     stopTurnTimer();
+    stopResultCounting();
     isGameStarted = false;
     updateScreenMode();
+});
+
+btnSkipResult.addEventListener("click", () => {
+    if (!isResultCounting) return;
+    finishResultCounting();
 });
 
 // 1手戻す（Undo）
 btnUndo.addEventListener("click", () => {
     if (history.length === 0) return;
     stopTurnTimer();
+    stopResultCounting();
     const prev = history.pop();
     board = prev.board;
     currentPlayer = prev.currentPlayer;
@@ -1316,6 +1619,8 @@ btnUndo.addEventListener("click", () => {
     clearTimeout(aiMoveTimeout);
     penaltySummaryEl.hidden = true;
     penaltySummaryEl.innerHTML = "";
+    resultBanner.hidden = false;
+    resultBanner.classList.remove("result-reveal");
     resultBanner.textContent = "";
     resetScoreGauge();
     updateScreenMode();

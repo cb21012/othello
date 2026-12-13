@@ -1,6 +1,7 @@
-*,
-*::before,
-*::after {
+@import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@300&display=swap');
+
+*, *::before, *::after {
     box-sizing: border-box;
 }
 
@@ -12,8 +13,8 @@
 body {
     margin: 0;
     min-height: 100vh;
+    font-family: "Inconsolata", "Kiwi Maru", monospace;
     line-height: 1.5;
-    font-family: 'Inter', 'Noto Sans JP', sans-serif;
     background-color: #f1f5f9;
     color: #1f2937;
     user-select: none;
@@ -425,7 +426,7 @@ button:disabled {
 }
 
 .move-score-label.score-pop {
-    animation: scorePop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: scorePop 0.22s ease;
 }
 
 .disc.flipping {

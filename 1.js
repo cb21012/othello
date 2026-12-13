@@ -56,8 +56,8 @@ const texts = {
     blackWon: ["Black won this battle!", "黒が勝利した"],
     whiteWon: ["White won this battle!", "白が勝利した"],
     victory: ["Victory!", "勝利"],
-    defeat: ["You lose", "敗戦"],
-    draw: ["Draw", "引き分け"],
+    defeat: ["You died!", "敗戦"],
+    draw: ["Draw!", "引き分け"],
     gaugeDraw: ["Draw!", "同点"],
     gaugeDiff: ["{color} +{diff}", "{color} +{diff}"],
     gaugePercentBlack: ["{color} {percent}%", "{color} {percent}%"],
@@ -100,7 +100,7 @@ const texts = {
         "In single-player mode, AI uses {min}-{max}s (depends on difficulty) ±10% per move.",
         "1人プレイでは、AIは難易度に応じて1手あたり{min}〜{max}秒（±10%）を消費する。"
     ],
-    battle: ["BATTLE", "対局開始"],
+    battle: ["BATTLE", "戦う"],
     toastTimeLimitRequired: [
         "You must set Limit sec/move or Total limit when \"Use time limit\" is enabled",
         "「制限時間」が有効な場合、「1手あたりの時間」または「合計制限時間」を設定してください"
@@ -108,8 +108,8 @@ const texts = {
     toastSkipped: ["{player} was skipped: {reason}", "{player}がスキップした: {reason}"],
     reasonNoMoves: ["No spaces available", "場所がない"],
     reasonTimeout: ["Time limit Exceeded", "制限時間超過"],
-    toastStart: ["Start new battle", "対局開始!"],
-    toastReset: ["The battle has been reset", "対局がリセットされた"]
+    toastStart: ["Start new battle", "戰鬥開始!"],
+    toastReset: ["The battle has been reset", "戦闘リセット"]
 };
 
 const SCORE_SEARCH_DEPTH = 3;

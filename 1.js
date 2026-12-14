@@ -115,16 +115,16 @@ const texts = {
 const SCORE_SEARCH_DEPTH = 3;
 const difficulty = {
     1: { moveTime: 7000, rand: 0.5, bestcnt: 0.4, rtRates: { 1: 0.1 }, bpRates: {} },
-    2: { moveTime: 6000, rand: 0.35, bestcnt: 0.35, rtRates: { 1: 0.2 }, bpRates: { 1: 0.1 } },
-    3: { moveTime: 5000, rand: 0.2, bestcnt: 0, rtRates: { 1: 0.5 }, bpRates: { 1: 0.3 } },
-    4: { moveTime: 4000, rand: 0.15, bestcnt: 0, rtRates: { 3: 0.35 }, bpRates: { 1: 0.3, 3: 0.2 } },
-    5: { moveTime: 3000, rand: 0.1, bestcnt: 0, rtRates: { 3: 0.4 }, bpRates: { 3: 0.5 } },
-    6: { moveTime: 2000, rand: 0, bestcnt: 0, rtRates: { 5: 0.3 }, bpRates: { 5: 0.7 } },
+    2: { moveTime: 7000, rand: 0.35, bestcnt: 0.35, rtRates: { 1: 0.2 }, bpRates: { 1: 0.1 } },
+    3: { moveTime: 6500, rand: 0.2, bestcnt: 0, rtRates: { 1: 0.5 }, bpRates: { 1: 0.3 } },
+    4: { moveTime: 6000, rand: 0.15, bestcnt: 0, rtRates: { 3: 0.35 }, bpRates: { 1: 0.3, 3: 0.2 } },
+    5: { moveTime: 4500, rand: 0.1, bestcnt: 0, rtRates: { 3: 0.4 }, bpRates: { 3: 0.5 } },
+    6: { moveTime: 3000, rand: 0, bestcnt: 0, rtRates: { 5: 0.3 }, bpRates: { 5: 0.7 } },
     7: { moveTime: 1000, rand: 0, bestcnt: 0, rtRates: {}, bpRates: { 5: 1 } }
 };
 const OVERTIME_PENALTY_PER_MS = 0.04;
 const STONE_COUNT_START_DELAY = 700;
-const STONE_COUNT_INTERVAL_MS = 100;
+const STONE_COUNT_INTERVAL_MS = 50;
 const RESULT_COUNT_START_DELAY = 1300;
 const RESULT_COUNT_INTERVAL_MS = 125;
 const RESULT_COUNT_JUDGE_DELAY = 700;

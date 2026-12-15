@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@300&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&display=swap');
 
 *, *::before, *::after {
     box-sizing: border-box;
@@ -13,7 +13,7 @@
 body {
     margin: 0;
     min-height: 100vh;
-    font-family: "Inconsolata", "Kiwi Maru", monospace;
+    font-family: "Inconsolata", "Noto Sans JP";
     line-height: 1.5;
     background-color: #f1f5f9;
     color: #1f2937;
@@ -1355,3 +1355,5 @@ body.dark .input-unit {
 body.dark .setting-hint {
     color: #94a3b8;
 }
+
+.die {color: #f00 !important;}

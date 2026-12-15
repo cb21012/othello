@@ -53,10 +53,10 @@ const texts = {
     retry: ["Retry", "もう一度"],
     home: ["Home", "ホーム"],
     skipResult: ["Skip", "スキップ"],
-    blackWon: ["Black won this battle!", "黒が勝利した"],
-    whiteWon: ["White won this battle!", "白が勝利した"],
-    victory: ["Victory!", "勝利"],
-    defeat: ["You died!", "敗戦"],
+    blackWon: ["Black won this battle!", "黒が勝利!"],
+    whiteWon: ["White won this battle!", "白が勝利!"],
+    victory: ["Victory!", "勝利!"],
+    defeat: ["You died!", "死んだンゴ"],
     draw: ["Draw!", "引き分け"],
     gaugeDraw: ["Draw!", "同点"],
     gaugeDiff: ["{color} +{diff}", "{color} +{diff}"],
@@ -72,7 +72,7 @@ const texts = {
     ],
     scoreBlackAria: ["Black's score", "黒のスコア"],
     scoreWhiteAria: ["White's score", "白のスコア"],
-    penaltyItem: ["-{time} → -{pts}pts", "-{time} → -{pts}点"],
+    penaltyItem: ["{time} exceeded → -{pts}pts", "{time} 超過 → -{pts}点"],
     gameRules: ["Game rules", "対戦ルール"],
     mode: ["Mode", "モード"],
     modeSingle: ["Single (Player vs AI)", "1人 (プレイヤー vs AI)"],
@@ -97,8 +97,8 @@ const texts = {
     rulePenalty: ["Penalty", "罰"],
     ruleSkip: ["Skip", "パス"],
     aiTimeHint: [
-        "In single-player mode, AI uses {min}-{max}s (depends on difficulty) ±10% per move.",
-        "1人プレイでは、AIは難易度に応じて1手あたり{min}〜{max}秒（±10%）を消費する。"
+        "In single-player mode, AI uses {min}-{max}s (depends on difficulty) ±25% per move.",
+        "1人プレイでは、AIは難易度に応じて1手あたり{min}〜{max}秒（±25%）を消費する。"
     ],
     battle: ["BATTLE", "戦う"],
     toastTimeLimitRequired: [
@@ -114,9 +114,9 @@ const texts = {
 
 const SCORE_SEARCH_DEPTH = 3;
 const difficulty = {
-    1: { moveTime: 7000, rand: 0.5, bestcnt: 0.4, rtRates: { 1: 0.1 }, bpRates: {} },
-    2: { moveTime: 7000, rand: 0.35, bestcnt: 0.35, rtRates: { 1: 0.2 }, bpRates: { 1: 0.1 } },
-    3: { moveTime: 6500, rand: 0.2, bestcnt: 0, rtRates: { 1: 0.5 }, bpRates: { 1: 0.3 } },
+    1: { moveTime: 10e3, rand: 0.5, bestcnt: 0.4, rtRates: { 1: 0.1 }, bpRates: {} },
+    2: { moveTime: 9000, rand: 0.35, bestcnt: 0.35, rtRates: { 1: 0.2 }, bpRates: { 1: 0.1 } },
+    3: { moveTime: 7500, rand: 0.2, bestcnt: 0, rtRates: { 1: 0.5 }, bpRates: { 1: 0.3 } },
     4: { moveTime: 6000, rand: 0.15, bestcnt: 0, rtRates: { 3: 0.35 }, bpRates: { 1: 0.3, 3: 0.2 } },
     5: { moveTime: 4500, rand: 0.1, bestcnt: 0, rtRates: { 3: 0.4 }, bpRates: { 3: 0.5 } },
     6: { moveTime: 3000, rand: 0, bestcnt: 0, rtRates: { 5: 0.3 }, bpRates: { 5: 0.7 } },
@@ -455,8 +455,8 @@ function renderTimerPanel() {
             if (isAiSide) {
                 const aiMoveTimeMs = getDifficultyConfig().moveTime;
                 side.aiNote.textContent = t("timerAiNote", {
-                    min: (aiMoveTimeMs * 0.0009).toFixed(1),
-                    max: (aiMoveTimeMs * 0.0011).toFixed(1)
+                    min: (aiMoveTimeMs * .00075).toFixed(1),
+                    max: (aiMoveTimeMs * .00125).toFixed(1)
                 });
             }
         }
@@ -657,6 +657,7 @@ function initGame() {
     penaltySummaryEl.innerHTML = "";
     resultBanner.hidden = false;
     resultBanner.classList.remove("result-reveal");
+    resultBanner.classList.remove("die");
     resultBanner.textContent = "";
     resetScoreGauge();
 
@@ -1068,7 +1069,9 @@ function renderGameOverUI(animate = false) {
     } = lastGameOverSummary;
     renderPenaltySummary(blackPenaltyToWhite, whitePenaltyToBlack);
     updateScoreGauge(displayBlackScore, displayWhiteScore, animate);
-    resultBanner.textContent = getResultText(finalBlackScore, finalWhiteScore);
+    const resultText = getResultText(finalBlackScore, finalWhiteScore);
+    resultBanner.textContent = resultText;
+    resultBanner.classList.toggle("die", resultText === t("defeat"));
 }
 
 function createMoveScoreLabel(r, c, animatePop = false) {
@@ -1223,6 +1226,7 @@ function startResultCounting(flippedCoords = []) {
     revealedScoreKeys = new Set();
     resultBanner.hidden = true;
     resultBanner.classList.remove("result-reveal");
+    resultBanner.classList.remove("die");
     resultBanner.textContent = "";
     penaltySummaryEl.hidden = true;
     penaltySummaryEl.innerHTML = "";
@@ -1556,7 +1560,7 @@ function performAiMove() {
         updateGameState();
         return;
     }
-    const aiElapsedMs = timeLimitEnabled ? getDifficultyConfig().moveTime * (0.2 * Math.random() + 0.9) : 0;
+    const aiElapsedMs = timeLimitEnabled ? getDifficultyConfig().moveTime * (0.5 * Math.random() + 0.75) : 0;
     if (isForcePassMode() && aiElapsedMs >= getTurnTimeBudgetMs(currentPlayer)) {
         executeTimeoutPass();
         return;
@@ -1621,6 +1625,7 @@ btnUndo.addEventListener("click", () => {
     penaltySummaryEl.innerHTML = "";
     resultBanner.hidden = false;
     resultBanner.classList.remove("result-reveal");
+    resultBanner.classList.remove("die");
     resultBanner.textContent = "";
     resetScoreGauge();
     updateScreenMode();
